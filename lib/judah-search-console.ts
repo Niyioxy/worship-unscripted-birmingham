@@ -26,6 +26,22 @@ async function googleToken(){
  if(!payload.access_token)throw Error("Search Console did not issue access token");
  return payload.access_token;
 }
+export async function checkJudahSearchConsoleConnection(){
+ if(!searchConsoleConfigured())return {connected:false,reason:"missing_configuration"};
+ const property=process.env.GSC_PROPERTY_URL!;
+ if(!property.startsWith("https://")&&!property.startsWith("sc-domain:"))
+  return {connected:false,reason:"invalid_property"};
+ try{
+  const token=await googleToken();
+  const url="https://www.googleapis.com/webmasters/v3/sites/"+encodeURIComponent(property);
+  const res=await fetch(url,{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(8000),cache:"no-store"});
+  if(res.status===403||res.status===404)return {connected:false,reason:"property_access_denied"};
+  if(!res.ok)return {connected:false,reason:"google_api_http_"+res.status};
+  const info=await res.json() as {permissionLevel?:string;siteUrl?:string};
+  if(!info.siteUrl||info.permissionLevel==="siteUnverifiedUser")return {connected:false,reason:"property_access_denied"};
+  return {connected:true,reason:"ok",permissionLevel:info.permissionLevel||"unknown"};
+ }catch{return {connected:false,reason:"oauth_or_network_error"}}
+}
 export async function syncJudahSearchQueries(){
  if(process.env.JUDAH_GSC_SYNC_ENABLED!=="true"||!searchConsoleConfigured())return {synced:false,rows:0};
  const db=blogDb();
