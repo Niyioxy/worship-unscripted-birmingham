@@ -79,24 +79,25 @@ async function planUpcomingTopics(){
   if(!exists.rowCount)slots.push({due,weekday:n===0?"Tuesday":"Friday"});
  }
  if(!slots.length)return 0;
- const past=await db.query(`SELECT topic AS heading FROM public.wu_blog_schedule
-   UNION ALL SELECT title AS heading FROM public.wu_blog_posts
-   ORDER BY heading LIMIT 200`);
+ const past=await db.query(`SELECT heading FROM (SELECT topic AS heading,created_at AS date FROM public.wu_blog_schedule
+   UNION ALL SELECT title AS heading,created_at AS date FROM public.wu_blog_posts) all_history
+   ORDER BY date DESC LIMIT 60`);
  const history=past.rows.map((r:{heading:string})=>r.heading);
  const selected=await chooseTopicsFromKnowledge(slots,history);
  let added=0;
  for(let i=0;i<slots.length;i++){
   const topic=selected[i].topic;
-  const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at)
-    VALUES($1,'Warm and reflective','medium',$2)
-    ON CONFLICT (draft_due_at) DO NOTHING RETURNING id`,[topic,slots[i].due.toISOString()]);
+  const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at,origin)
+    VALUES($1,'Warm and reflective','medium',$2,'auto')
+    ON CONFLICT DO NOTHING RETURNING id`,[topic,slots[i].due.toISOString()]);
   added+=r.rowCount||0;
  }
  return added;
 }
 export async function runJudahBlogSchedule(){
  const db=blogDb();
- const planned=await planUpcomingTopics();
+ let planned=0,planningError:string|null=null;
+ try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
  // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
  const published=await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
@@ -133,5 +134,5 @@ export async function runJudahBlogSchedule(){
    await db.query("UPDATE public.wu_blog_schedule SET state='failed',last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message]);
   }
  }
- return {planned,drafted,failed,published:published.rowCount||0};
+ return {planned,drafted,failed,published:published.rowCount||0,planningError};
 }
