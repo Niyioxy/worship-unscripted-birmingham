@@ -30,8 +30,50 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
  if(!title||!excerpt||body.length<100||!validSlug(slug))throw Error("AI article is missing required fields");
  return {title,slug,excerpt,body};
 }
+const TOPICS = [
+ "Why sincere worship matters beyond musical performance",
+ "How prayer and Scripture shape meaningful Christian worship",
+ "Worship beyond denominations: unity without losing identity",
+ "The role of fellowship in a growing worship community",
+ "What it means to worship in spirit and truth",
+ "Serving with humility in a worship ministry",
+ "The place of gratitude in everyday Christian worship",
+ "Why preparing well and remaining Spirit-led belong together",
+ "Encouraging new worshippers to participate without pressure",
+ "Christian worship as a response to God's character",
+ "Listening and making room for others in worship",
+ "How musicians can serve a congregation rather than perform",
+ "Building Christian friendships across cultures and traditions",
+ "The connection between worship and everyday obedience",
+ "Worship through life's difficult seasons",
+ "A biblical reflection on prayer, singing and community"
+];
+async function planUpcomingTopics(){
+ if(process.env.JUDAH_BLOG_AUTOPLAN_ENABLED!=="true")return 0;
+ const db=blogDb();
+ // Schedule two future writing slots per week (Tuesday and Friday at 08:00 UTC).
+ // Automatic topic planning is idempotent and does not publish articles.
+ let added=0;
+ for(const [n,day] of [2,5].entries()){
+  const now=new Date(),due=new Date(now);
+  due.setUTCHours(8,0,0,0);
+  const desired=[2,5][n];
+  let offset=(desired-due.getUTCDay()+7)%7;
+  if(offset===0&&due.getTime()<=now.getTime())offset=7;
+  due.setUTCDate(due.getUTCDate()+offset);
+  const index=Math.floor(due.getTime()/(7*86400000))*2+n;
+  const topic=TOPICS[((index%TOPICS.length)+TOPICS.length)%TOPICS.length];
+  const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at)
+    SELECT $1,'Warm and reflective','medium',$2::timestamptz
+    WHERE NOT EXISTS(SELECT 1 FROM public.wu_blog_schedule WHERE draft_due_at=$2::timestamptz AND topic=$1)
+    RETURNING id`,[topic,due.toISOString()]);
+  added+=r.rowCount||0;
+ }
+ return added;
+}
 export async function runJudahBlogSchedule(){
  const db=blogDb();
+ const planned=await planUpcomingTopics();
  // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
  const published=await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
@@ -68,5 +110,5 @@ export async function runJudahBlogSchedule(){
    await db.query("UPDATE public.wu_blog_schedule SET state='failed',last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message]);
   }
  }
- return {drafted,failed,published:published.rowCount||0};
+ return {planned,drafted,failed,published:published.rowCount||0};
 }
