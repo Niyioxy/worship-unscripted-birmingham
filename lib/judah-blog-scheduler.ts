@@ -1,3 +1,4 @@
+import {syncJudahSearchQueries} from "@/lib/judah-search-console";
 import {JUDAH_EDITORIAL_KNOWLEDGE} from "@/lib/judah-editorial-knowledge";
 import {blogDb} from "@/lib/blog-manager";
 
@@ -108,7 +109,9 @@ async function planUpcomingTopics(){
 }
 export async function runJudahBlogSchedule(){
  const db=blogDb();
- let planned=0,planningError:string|null=null;
+ let planned=0,planningError:string|null=null,searchConsoleError:string|null=null,searchConsoleRows=0;
+ try{const gsc=await syncJudahSearchQueries();searchConsoleRows=gsc.rows}
+ catch(e){searchConsoleError=e instanceof Error?e.message.slice(0,130):"Search Console sync unavailable"}
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
  // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
  const published=await db.query(`UPDATE public.wu_blog_posts SET
@@ -146,5 +149,5 @@ export async function runJudahBlogSchedule(){
    await db.query("UPDATE public.wu_blog_schedule SET state='failed',last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message]);
   }
  }
- return {planned,drafted,failed,published:published.rowCount||0,planningError};
+ return {planned,drafted,failed,published:published.rowCount||0,planningError,searchConsoleRows,searchConsoleError};
 }
