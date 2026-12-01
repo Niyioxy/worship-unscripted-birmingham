@@ -2,7 +2,7 @@ import {JUDAH_EDITORIAL_KNOWLEDGE} from "@/lib/judah-editorial-knowledge";
 import {blogDb} from "@/lib/blog-manager";
 
 export type BlogDraft={title:string;slug:string;excerpt:string;body:string};
-export type DraftJob={id:number;topic:string;tone:string;length:"short"|"medium"|"long";draft_due_at:string};
+export type DraftJob={id:number;topic:string;tone:string;length:"short"|"medium"|"long";draft_due_at:string;primary_keyword?:string|null;supporting_keywords?:string[];search_intent?:string|null;seo_rationale?:string|null};
 const SYSTEM=`You are JUDAH, editorial writing assistant for Worship Unscripted Birmingham, an independent, Christ-centred, interdenominational worship initiative in Birmingham, UK. Write original, thoughtful, natural British English about worship, prayer, Scripture, musical participation, unity and fellowship. It is NOT a new church. The first gathering's date, venue and registration are not confirmed. Never invent events, attendance, testimonies, names, guest speakers, Bible quotations, partners or venue bookings. Use Scripture references cautiously and avoid making unsupported claims. Return a JSON object with exactly title, slug, excerpt and body. Body is plain text, with optional ## headings, no HTML or markdown links. The article needs human editorial review before publication.\n${JUDAH_EDITORIAL_KNOWLEDGE}`;
 function clean(v:unknown,max:number){return typeof v==="string"?v.trim().slice(0,max):""}
 function validSlug(s:string){return s.length>=3 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)}
@@ -17,7 +17,7 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,
    max_output_tokens:3000,
    instructions:SYSTEM,
-   input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three relevant ## subheadings and a meaningful conclusion. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
+   input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Primary target search phrase (use naturally, never stuff): ${job.primary_keyword||"none selected"}. Related phrases: ${(job.supporting_keywords||[]).join(", ")}. Reader search intent: ${job.search_intent||"informational"}. Editorial angle: ${job.seo_rationale||"Provide a genuinely useful response to the reader"}. Do not assert search volume or rankings. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three relevant ## subheadings and a meaningful conclusion. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
   }),signal:AbortSignal.timeout(45000),cache:"no-store"
  });
  if(!response.ok)throw Error("AI generation failed (HTTP "+response.status+")");
@@ -31,8 +31,14 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
  if(!title||!excerpt||body.length<100||!validSlug(slug))throw Error("AI article is missing required fields");
  return {title,slug,excerpt,body};
 }
-type ProposedTopic={topic:string;angle:string};
-async function chooseTopicsFromKnowledge(slots:Array<{due:Date;weekday:string}>, history:string[]):Promise<ProposedTopic[]>{
+type ProposedTopic={topic:string;angle:string;primary_keyword:string;supporting_keywords:string[];search_intent:"informational"|"local"|"navigational";seo_rationale:string};
+const EDITORIAL_KEYWORD_THEMES = [
+ {group:"Birmingham local discovery",candidates:["Christian worship Birmingham","worship nights Birmingham","Christian prayer gathering Birmingham","interdenominational worship Birmingham"],intent:"local",note:"Location-specific editorial hypotheses, not verified search volume"},
+ {group:"Biblical worship teaching",candidates:["what is authentic worship","worship in spirit and truth","worship beyond music","biblical meaning of worship"],intent:"informational",note:"Answer Scripture-grounded questions without exaggeration"},
+ {group:"Christian unity and community",candidates:["Christian unity in worship","interdenominational worship","Christian fellowship and prayer","worship as a lifestyle"],intent:"informational",note:"Help readers discover the mission without claiming an event has taken place"}
+];
+
+async function chooseTopicsFromKnowledge(slots:Array<{due:Date;weekday:string}>, history:string[],signals:Array<{query:string;clicks:number;impressions:number}>):Promise<ProposedTopic[]>{
  const key=process.env.BLOG_OPENAI_API_KEY;
  if(!key)throw Error("No OpenAI API key configured for JUDAH topic planning");
  const response=await fetch("https://api.openai.com/v1/responses",{
@@ -41,12 +47,12 @@ async function chooseTopicsFromKnowledge(slots:Array<{due:Date;weekday:string}>,
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:650,
    instructions:`You are JUDAH, editorial strategist for Worship Unscripted Birmingham.
 Plan exactly ${slots.length} distinct, original, helpful Christian worship blog topics based ONLY on the verified knowledge provided below. You choose topics, not the human editor. Vary teaching, spiritual reflection, practical worship and community guidance. Avoid already-used topics and near duplicates. Never fabricate factual claims, gatherings or biblical quotations.
-Output a valid JSON object with a "topics" array of exactly ${slots.length} objects, each with string fields "topic" (8–120 characters) and "angle" (20–200 characters). Nothing else.
+Output a valid JSON object with a "topics" array of exactly ${slots.length} objects. Each must contain: "topic" (8–120 characters), "angle" (20–200 characters), "primary_keyword" (3–140 characters), "supporting_keywords" (array of 2–5 relevant short phrases), "search_intent" ("informational" or "local" or "navigational"), and "seo_rationale" (30–200 characters explaining why the article helps a searcher). Avoid competing with existing article pages. If Google Search Console data is included, prioritise queries with impressions but limited clicks when relevant. Keyword themes are research hypotheses; do NOT invent search-volume, ranking, CPC, difficulty or trend measurements. No keyword stuffing. Nothing else.
 KNOWLEDGE BASE:
-${JUDAH_EDITORIAL_KNOWLEDGE}`,
+${JUDAH_EDITORIAL_KNOWLEDGE}\nEDITORIAL KEYWORD IDEAS (not search-volume data):\n${JSON.stringify(EDITORIAL_KEYWORD_THEMES)}`,
    input:`Plan topics for ${slots.map(s=>s.weekday+" "+s.due.toISOString().slice(0,10)).join(", ")}.
 Previously written, published or planned topics/headlines (do not repeat):
-${history.slice(0,60).map((t,i)=>`${i+1}. ${t.slice(0,180)}`).join("\n")||"None"}`
+${history.slice(0,60).map((t,i)=>`${i+1}. ${t.slice(0,180)}`).join("\n")||"None"}\nReal Search Console query rows, where provided (clicks, impressions, not estimated demand):\n${signals.length?signals.map(s=>`${s.query}: ${s.clicks} clicks, ${s.impressions} impressions`).join("\\n"):"No Search Console query metrics connected. Treat keywords as editorial hypotheses only."}`
   }),signal:AbortSignal.timeout(25000),cache:"no-store"
  });
  if(!response.ok)throw Error("JUDAH topic research failed with HTTP "+response.status);
@@ -57,9 +63,12 @@ ${history.slice(0,60).map((t,i)=>`${i+1}. ${t.slice(0,180)}`).join("\n")||"None"
  const topics=(parsed as {topics?:unknown})?.topics;
  if(!Array.isArray(topics)||topics.length!==slots.length)throw Error("JUDAH did not propose the expected number of topics");
  const planned=topics.map((item):ProposedTopic=>{
-  const t=item as Record<string,unknown>;return {topic:clean(t?.topic,120),angle:clean(t?.angle,200)};
+  const t=item as Record<string,unknown>;return {topic:clean(t?.topic,120),angle:clean(t?.angle,200),
+   primary_keyword:clean(t?.primary_keyword,140),supporting_keywords:Array.isArray(t?.supporting_keywords)?t.supporting_keywords.filter((x:unknown)=>typeof x==="string").slice(0,5).map((x:string)=>clean(x,120)):[],
+   search_intent:["informational","local","navigational"].includes(String(t?.search_intent))?String(t.search_intent) as ProposedTopic["search_intent"]:"informational",
+   seo_rationale:clean(t?.seo_rationale,200)};
  });
- if(planned.some(t=>t.topic.length<8||t.angle.length<20))throw Error("JUDAH returned incomplete topic proposals");
+ if(planned.some(t=>t.topic.length<8||t.angle.length<20||t.primary_keyword.length<3||t.seo_rationale.length<30))throw Error("JUDAH returned incomplete topic proposals");
  const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
  const old=new Set(history.map(normalize));
  if(planned.some(p=>old.has(normalize(p.topic)))||new Set(planned.map(p=>normalize(p.topic))).size!==planned.length)
@@ -83,13 +92,16 @@ async function planUpcomingTopics(){
    UNION ALL SELECT title AS heading,created_at AS date FROM public.wu_blog_posts) all_history
    ORDER BY date DESC LIMIT 60`);
  const history=past.rows.map((r:{heading:string})=>r.heading);
- const selected=await chooseTopicsFromKnowledge(slots,history);
+ const queryRows=await db.query(`SELECT query,clicks,impressions FROM public.wu_blog_search_queries
+   WHERE impressions>0 ORDER BY impressions DESC,clicks ASC LIMIT 30`);
+ const signals=queryRows.rows as Array<{query:string;clicks:number;impressions:number}>;
+ const selected=await chooseTopicsFromKnowledge(slots,history,signals);
  let added=0;
  for(let i=0;i<slots.length;i++){
   const topic=selected[i].topic;
-  const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at,origin)
-    VALUES($1,'Warm and reflective','medium',$2,'auto')
-    ON CONFLICT DO NOTHING RETURNING id`,[topic,slots[i].due.toISOString()]);
+  const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at,origin,primary_keyword,supporting_keywords,search_intent,seo_rationale,seo_source)
+    VALUES($1,'Warm and reflective','medium',$2,'auto',$3,$4,$5,$6,$7)
+    ON CONFLICT DO NOTHING RETURNING id`,[topic,slots[i].due.toISOString(),selected[i].primary_keyword,selected[i].supporting_keywords,selected[i].search_intent,selected[i].seo_rationale,signals.length?"search_console_and_editorial":"editorial_hypothesis"]);
   added+=r.rowCount||0;
  }
  return added;
@@ -111,7 +123,7 @@ export async function runJudahBlogSchedule(){
      WHERE (state='planned' AND draft_due_at<=now()) OR
        (state='processing' AND started_at<now()-interval '15 minutes' AND attempts<2)
      ORDER BY draft_due_at ASC LIMIT 2 FOR UPDATE SKIP LOCKED)
-   RETURNING id,topic,tone,length,draft_due_at`);
+   RETURNING id,topic,tone,length,draft_due_at,primary_keyword,supporting_keywords,search_intent,seo_rationale`);
  let drafted=0,failed=0;
  for(const job of claim.rows as DraftJob[]){
   try{
