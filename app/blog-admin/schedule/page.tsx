@@ -18,6 +18,17 @@ export default function SchedulePage(){
  const [selectedPost,setSelectedPost]=useState(""),[publishAt,setPublishAt]=useState(localInitial);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[configured,setConfigured]=useState(false);
  const [loaded,setLoaded]=useState(false),[autoplan,setAutoplan]=useState(false),[gscConnected,setGscConnected]=useState(false);
+ const [gscBusy,setGscBusy]=useState(false),[gscMessage,setGscMessage]=useState("");
+ async function checkGoogle(action:"test"|"sync"){
+  setGscBusy(true);setGscMessage("");
+  try{
+   const r=await request("/api/blog-admin/search-console",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})});
+   setGscMessage(action==="test"?"Google Search Console connection verified (read-only access).":r.synced?"Imported "+r.rows+" real search query rows.":"Connection verified; recent metrics already imported.");
+   await refresh();
+  }catch(e){setGscMessage(e instanceof Error?e.message:"Google Search Console connection unsuccessful")}
+  finally{setGscBusy(false)}
+ }
+
  async function refresh(){
   try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setSearchSignals((r.searchSignals||[]) as QuerySignal[]);setConfigured(Boolean(r.automationConfigured));setAutoplan(Boolean(r.autoplanEnabled));setGscConnected(Boolean(r.searchConsoleConnected));setLoaded(true)}
   catch(e){setError(e instanceof Error?e.message:"Unable to load calendar");setLoaded(true)}
@@ -85,7 +96,14 @@ export default function SchedulePage(){
     </div>
    </div>)}
   </section>
-  <section style={{...box,marginTop:20}}><h2 style={{fontSize:23,marginTop:0}}>SEO research and keyword evidence</h2><p style={{fontSize:13,lineHeight:1.7}}>JUDAH studies the ministry's knowledge, recent posts and topical keyword ideas, then assigns a primary keyword and search intent to each automatic article. Estimated keyword volumes are never invented.</p>
+  <section style={{...box,marginTop:20}}><h2 style={{fontSize:23,marginTop:0}}>SEO research and keyword evidence</h2>
+    <div style={{display:"flex",gap:9,flexWrap:"wrap",margin:"12px 0"}}>
+      <button type="button" disabled={gscBusy} style={{...btn,fontSize:13}} onClick={()=>void checkGoogle("test")}>{gscBusy?"Checking…":"Test Google connection"}</button>
+      <button type="button" disabled={gscBusy||!gscConnected} style={{...btn,background:"#596d62",fontSize:13}} onClick={()=>void checkGoogle("sync")}>Import search data</button>
+      <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" style={{fontSize:13,alignSelf:"center",color:"#234b3f"}}>Open Google Search Console</a>
+    </div>
+    {gscMessage&&<p role="status" style={{fontSize:13,padding:10,background:"#f5f2e8",borderRadius:8}}>{gscMessage}</p>}
+<p style={{fontSize:13,lineHeight:1.7}}>JUDAH studies the ministry's knowledge, recent posts and topical keyword ideas, then assigns a primary keyword and search intent to each automatic article. Estimated keyword volumes are never invented.</p>
     {searchSignals.length===0?<p style={{fontSize:13}}>No measured Google Search Console query data has been imported yet. {gscConnected?"Read-only sync is configured; metrics will appear after a successful scheduled import.":"Read-only Search Console access is not configured; keyword briefs are research hypotheses, not confirmed search demand."}</p>:<div>{searchSignals.map(s=><p key={s.query} style={{fontSize:13,borderBottom:"1px solid #e2e8e1",padding:"8px 0"}}><strong>{s.query}</strong>: {s.impressions} impressions, {s.clicks} clicks</p>)}</div>}
    </section>
   <section style={{...box,marginTop:20}}><h2 style={{fontSize:24,marginTop:0}}>Approved publication queue</h2>
