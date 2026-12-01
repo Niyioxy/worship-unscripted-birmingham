@@ -21,7 +21,8 @@ export async function GET(req:NextRequest){
   const pending=await db.query(`SELECT id,title,slug,status,scheduled_publish_at,scheduled_approved_at
     FROM public.wu_blog_posts WHERE scheduled_publish_at IS NOT NULL ORDER BY scheduled_publish_at ASC LIMIT 100`);
   return blogReply({ok:true,items:rows.rows,publishing:pending.rows,
-    automationConfigured:process.env.JUDAH_BLOG_AUTOMATION_ENABLED==="true"&&Boolean(process.env.CRON_SECRET)&&Boolean(process.env.BLOG_OPENAI_API_KEY)});
+    automationConfigured:process.env.JUDAH_BLOG_AUTOMATION_ENABLED==="true"&&Boolean(process.env.CRON_SECRET)&&Boolean(process.env.BLOG_OPENAI_API_KEY),
+    autoplanEnabled:process.env.JUDAH_BLOG_AUTOPLAN_ENABLED==="true"});
  }catch{return blogReply({error:"JUDAH calendar not ready. Run migration 013 in the selected Neon branch."},503)}
 }
 export async function POST(req:NextRequest){
