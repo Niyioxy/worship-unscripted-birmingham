@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS public.wu_blog_schedule (
  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS wu_blog_schedule_due ON public.wu_blog_schedule(state,draft_due_at);
+CREATE UNIQUE INDEX IF NOT EXISTS wu_blog_schedule_topic_slot_unique ON public.wu_blog_schedule(topic,draft_due_at);
 ALTER TABLE public.wu_blog_posts ADD COLUMN IF NOT EXISTS scheduled_publish_at TIMESTAMPTZ;
 ALTER TABLE public.wu_blog_posts ADD COLUMN IF NOT EXISTS scheduled_approved_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS wu_blog_scheduled_publish_due ON public.wu_blog_posts(scheduled_publish_at) WHERE status='draft' AND scheduled_approved_at IS NOT NULL;
