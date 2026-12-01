@@ -1,5 +1,5 @@
 import type {NextRequest} from "next/server";
-import {blogBlocked,blogReply} from "@/lib/blog-manager";
+import {blogBlocked,blogReply,blogDb} from "@/lib/blog-manager";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
@@ -10,6 +10,16 @@ type PexelsPhoto={
 export async function GET(req:NextRequest){
  const blocked=blogBlocked(req);if(blocked)return blocked;
  const key=process.env.PEXELS_API_KEY;
+ const diagnostic=req.nextUrl.searchParams.get("diagnostic")==="1";
+ if(diagnostic){
+  let columnsReady=false;
+  try{
+   const check=await blogDb().query("SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_posts' AND column_name = ANY($1::text[])",[["cover_image_url","cover_image_alt","cover_photo_credit","cover_photo_source"]]);
+   columnsReady=check.rowCount===4;
+  }catch{/* Do not leak DB details */}
+  return blogReply({configured:Boolean(key),databaseReady:columnsReady,
+    message:!key?"Add PEXELS_API_KEY in this branch's Preview variables and redeploy":!columnsReady?"Apply migrations 011 and 012 to the Preview Neon database":"Ready for a photo search (connection not yet tested)"});
+ }
  if(!key)return blogReply({configured:false,photos:[],error:"Pexels is not connected yet. Add PEXELS_API_KEY to the Blog Manager Preview environment."});
  const query=(req.nextUrl.searchParams.get("q")||"").trim().slice(0,100);
  if(query.length<3)return blogReply({configured:true,photos:[],error:"Enter at least three characters to find photos."},400);
