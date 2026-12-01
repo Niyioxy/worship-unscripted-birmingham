@@ -43,3 +43,10 @@ When the autonomous topic planner is on, JUDAH prepares two topics each week, ch
 - Current code does not automatically inspect the live search engine results page or external keyword tool databases. A future approved provider could supply competitive research.
 - API use costs money and requires separately configured provider credentials and monitoring.
 - The cron and keys are not activated merely by committing code. Production must stay unchanged until release is explicitly approved.
+
+## Self-service connection check (added December 2026)
+The calendar now includes **Test Google connection** and **Import search data** buttons. Both call the private authenticated `/api/blog-admin/search-console` route, which uses the service account key on the server only. The test checks Google's `sites.get` permission for the configured exact property and returns safe success/error status. Import uses Search Analytics and refreshes database metrics at most once per six days. The import never changes Search Console itself.
+
+**Do not mistake Search Console site verification for authorising the JUDAH service account.** They are distinct. In the Search Console property open Settings → Users and permissions → Add user, add the dedicated service account email as a **Restricted** user for read-only search analytics. If access is denied, verify the property prefix, project Search Console API activation and permission level. Google's read-only API scope is `https://www.googleapis.com/auth/webmasters.readonly`.
+
+Vercel access to this project's secrets cannot currently be verified through the connected deployment tools. Never claim that Google account permissions or service-account variables have been configured without actually confirming.
