@@ -3,7 +3,8 @@ import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarClock,ArrowLeft,RefreshCw,PlayCircle,Send,SquarePen} from "lucide-react";
 
-type Job={id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number};
+type Job={id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number;primary_keyword:string|null;supporting_keywords:string[];search_intent:string|null;seo_rationale:string|null;seo_source:string};
+type QuerySignal={query:string;clicks:number;impressions:number;period_start:string;period_end:string};
 type QueuePost={id:number;title:string;slug:string;status:string;scheduled_publish_at:string;scheduled_approved_at:string};
 const box={background:"#fff",border:"1px solid #e2e8e1",borderRadius:16,padding:"clamp(18px,4vw,30px)"} as const;
 const field={width:"100%",padding:"11px 13px",font:"inherit",boxSizing:"border-box" as const,border:"1px solid #b7c9bc",borderRadius:9};
@@ -12,13 +13,13 @@ function format(date:string){return new Date(date).toLocaleString("en-GB",{dateS
 function localInitial(){const d=new Date(Date.now()+86400000);return String(d.getFullYear())+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+"T08:00"}
 async function request(url:string,options?:RequestInit){const r=await fetch(url,{cache:"no-store",...options});const j=await r.json() as Record<string,unknown>;if(!r.ok)throw Error(String(j.error||"Request failed"));return j}
 export default function SchedulePage(){
- const [topics,setTopics]=useState<Job[]>([]),[publishing,setPublishing]=useState<QueuePost[]>([]);
+ const [topics,setTopics]=useState<Job[]>([]),[publishing,setPublishing]=useState<QueuePost[]>([]),[searchSignals,setSearchSignals]=useState<QuerySignal[]>([]);
  const [topic,setTopic]=useState(""),[tone,setTone]=useState("Warm and reflective"),[length,setLength]=useState("medium"),[dueAt,setDueAt]=useState(localInitial);
  const [selectedPost,setSelectedPost]=useState(""),[publishAt,setPublishAt]=useState(localInitial);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[configured,setConfigured]=useState(false);
  const [loaded,setLoaded]=useState(false),[autoplan,setAutoplan]=useState(false);
  async function refresh(){
-  try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setConfigured(Boolean(r.automationConfigured));setAutoplan(Boolean(r.autoplanEnabled));setLoaded(true)}
+  try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setSearchSignals((r.searchSignals||[]) as QuerySignal[]);setConfigured(Boolean(r.automationConfigured));setAutoplan(Boolean(r.autoplanEnabled));setLoaded(true)}
   catch(e){setError(e instanceof Error?e.message:"Unable to load calendar");setLoaded(true)}
  }
  useEffect(()=>{void refresh()},[]);
@@ -75,6 +76,7 @@ export default function SchedulePage(){
    {!loaded?<p>Loading calendar…</p>:topics.length===0?<p>No scheduled articles yet. When automatic planning is enabled, JUDAH will propose topics using the knowledge base, without requiring you to enter ideas.</p>:topics.map(j=><div key={j.id} style={{padding:"15px 0",borderTop:"1px solid #e0e5dd"}}>
     <strong>{j.post_title||j.topic}</strong>
     <p style={{fontSize:13,margin:"6px 0"}}>Draft due: {format(j.draft_due_at)} · Status: <strong>{j.state}</strong>{j.attempts>0?" · Attempts: "+j.attempts:""}</p>
+    {j.primary_keyword&&<p style={{fontSize:13,margin:"5px 0"}}><strong>SEO keyword:</strong> {j.primary_keyword} · <strong>Intent:</strong> {j.search_intent||"informational"}<br/><strong>Related:</strong> {(j.supporting_keywords||[]).join(", ")}<br/><span style={{fontSize:12,color:"#69796f"}}>{j.seo_source==="editorial_hypothesis"?"Editorial keyword hypothesis; no measured volume":j.seo_source==="search_console_and_editorial"?"Informed by Search Console signals and editorial research":"Editor-selected"} · {j.seo_rationale||""}</span></p>}
     {j.last_error&&<p style={{fontSize:12,color:"#913f31"}}>Last error: {j.last_error}</p>}
     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
      {j.post_id&&<Link href="/blog-admin" style={{color:"#235e42",fontSize:13,fontWeight:700,display:"inline-flex",alignItems:"center",gap:5}}><SquarePen size={14}/> Review in editor</Link>}
@@ -83,6 +85,9 @@ export default function SchedulePage(){
     </div>
    </div>)}
   </section>
+  <section style={{...box,marginTop:20}}><h2 style={{fontSize:23,marginTop:0}}>SEO research and keyword evidence</h2><p style={{fontSize:13,lineHeight:1.7}}>JUDAH studies the ministry's knowledge, recent posts and topical keyword ideas, then assigns a primary keyword and search intent to each automatic article. Estimated keyword volumes are never invented.</p>
+    {searchSignals.length===0?<p style={{fontSize:13}}>No measured Google Search Console query data has been imported yet. Keyword briefs are research hypotheses, not confirmed search demand.</p>:<div>{searchSignals.map(s=><p key={s.query} style={{fontSize:13,borderBottom:"1px solid #e2e8e1",padding:"8px 0"}}><strong>{s.query}</strong>: {s.impressions} impressions, {s.clicks} clicks</p>)}</div>}
+   </section>
   <section style={{...box,marginTop:20}}><h2 style={{fontSize:24,marginTop:0}}>Approved publication queue</h2>
    {publishing.length===0?<p>Nothing scheduled for publication.</p>:publishing.map(p=><div key={p.id} style={{padding:"14px 0",borderTop:"1px solid #e0e5dd"}}>
     <strong>{p.title}</strong><p style={{fontSize:13}}>Scheduled: {format(p.scheduled_publish_at)} · Approval recorded</p>
