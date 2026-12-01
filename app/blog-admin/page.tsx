@@ -20,6 +20,12 @@ export default function BlogManager(){
  const [coverImage,setCoverImage]=useState(""),[coverAlt,setCoverAlt]=useState("");
  const [photoCredit,setPhotoCredit]=useState(""),[photoSource,setPhotoSource]=useState("");
  const [photoQuery,setPhotoQuery]=useState(""),[photoMatches,setPhotoMatches]=useState<PexelsPhoto[]>([]),[photoBusy,setPhotoBusy]=useState(false),[photoError,setPhotoError]=useState("");
+ const [photoReady,setPhotoReady]=useState<{configured:boolean;databaseReady:boolean;message:string}|null>(null);
+ async function checkPhotos(){
+  try{const j=await request("/api/blog-admin/photos?diagnostic=1");
+   setPhotoReady({configured:Boolean(j.configured),databaseReady:Boolean(j.databaseReady),message:String(j.message||"")});
+  }catch{setPhotoReady({configured:false,databaseReady:false,message:"Cannot check photo integration"})}
+ }
  async function findPhotos(){
   const q=(photoQuery.trim()||title.trim()||aiTopic.trim());
   if(q.length<3){setPhotoError("Enter an image search phrase first.");return}
@@ -59,7 +65,7 @@ export default function BlogManager(){
   if(!r.ok)throw Error(typeof j.error==="string"?j.error:"Request failed");return j;
  }
  async function check(){
-  try{const j=await request("/api/blog-admin/session");setReady(Boolean(j.configured));setSignedIn(Boolean(j.signedIn));setSetup(j.setup && typeof j.setup==="object"?j.setup as Record<string,string>:null);if(j.signedIn){await load();await checkAI();}}catch(e){setError(e instanceof Error?e.message:"Cannot connect")}
+  try{const j=await request("/api/blog-admin/session");setReady(Boolean(j.configured));setSignedIn(Boolean(j.signedIn));setSetup(j.setup && typeof j.setup==="object"?j.setup as Record<string,string>:null);if(j.signedIn){await load();await checkAI();await checkPhotos();}}catch(e){setError(e instanceof Error?e.message:"Cannot connect")}
  }
  useEffect(()=>{void check()},[]);
  async function load(){
@@ -67,7 +73,7 @@ export default function BlogManager(){
  }
  async function submitPassword(e:FormEvent){
   e.preventDefault();setBusy(true);setError("");
-  try{await request("/api/blog-admin/session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});setPassword("");setSignedIn(true);await load();await checkAI();}catch(e){setError(e instanceof Error?e.message:"Sign in failed")}finally{setBusy(false)}
+  try{await request("/api/blog-admin/session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});setPassword("");setSignedIn(true);await load();await checkAI();await checkPhotos();}catch(e){setError(e instanceof Error?e.message:"Sign in failed")}finally{setBusy(false)}
  }
  function edit(p:Post){setSelected(p.id);setTitle(p.title);setSlug(p.slug);setExcerpt(p.excerpt);setBody(p.body);setCoverImage(p.cover_image_url||"");setCoverAlt(p.cover_image_alt||"");setPhotoCredit(p.cover_photo_credit||"");setPhotoSource(p.cover_photo_source||"");setPhotoMatches([]);setPhotoError("");setPreview(false);setMessage("");setError("")}
  function fresh(){setSelected(null);setTitle("");setSlug("");setExcerpt("");setBody("");setCoverImage("");setCoverAlt("");setPhotoCredit("");setPhotoSource("");setPhotoMatches([]);setPhotoError("");setPreview(false);setMessage("");setError("")}
@@ -162,6 +168,9 @@ export default function BlogManager(){
       </div>
       <div style={{background:"#eef4ee",border:"1px solid #d4dfd4",borderRadius:12,padding:14,marginTop:20}}>
        <h4 style={{fontSize:17,margin:"0 0 6px"}}>Find matching photographs on Pexels</h4>
+       {photoReady&&<p role="status" style={{fontSize:12,padding:"9px 12px",borderRadius:8,background:photoReady.configured&&photoReady.databaseReady?"#e4f3e8":"#fff0d4",color:"#344d3c"}}>
+        {photoReady.configured&&photoReady.databaseReady?"Photo integration configured: ":"Setup needed: "}{photoReady.message}
+       </p>}
        <p style={{fontSize:12,lineHeight:1.7,marginTop:0}}>Search by the topic of your article, then select a landscape photograph. Stock images must not imply they show an actual Worship Unscripted event.</p>
        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
         <input aria-label="Search Pexels photos" style={{...control,flex:"1 1 180px",width:"auto"}} maxLength={100} placeholder="e.g. Christian worship singing together" value={photoQuery} onChange={e=>setPhotoQuery(e.target.value)} disabled={isPublished||current?.status==="archived"}/>
