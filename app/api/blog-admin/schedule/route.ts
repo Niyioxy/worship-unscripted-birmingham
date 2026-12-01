@@ -14,13 +14,14 @@ export async function GET(req:NextRequest){
  const blocked=blogBlocked(req);if(blocked)return blocked;
  try{
   const db=blogDb();
-  const rows=await db.query(`SELECT s.id,s.topic,s.tone,s.length,s.draft_due_at,s.state,s.post_id,s.attempts,s.last_error,
+  const rows=await db.query(`SELECT s.id,s.topic,s.tone,s.length,s.draft_due_at,s.state,s.post_id,s.attempts,s.last_error,s.primary_keyword,s.supporting_keywords,s.search_intent,s.seo_rationale,s.seo_source,
     p.title AS post_title,p.slug AS post_slug
     FROM public.wu_blog_schedule s LEFT JOIN public.wu_blog_posts p ON p.id=s.post_id
     ORDER BY s.draft_due_at DESC LIMIT 100`);
+  const searchSignals=await db.query("SELECT query,clicks,impressions,period_start,period_end FROM public.wu_blog_search_queries ORDER BY impressions DESC LIMIT 15");
   const pending=await db.query(`SELECT id,title,slug,status,scheduled_publish_at,scheduled_approved_at
     FROM public.wu_blog_posts WHERE scheduled_publish_at IS NOT NULL ORDER BY scheduled_publish_at ASC LIMIT 100`);
-  return blogReply({ok:true,items:rows.rows,publishing:pending.rows,
+  return blogReply({ok:true,items:rows.rows,publishing:pending.rows,searchSignals:searchSignals.rows,
     automationConfigured:process.env.JUDAH_BLOG_AUTOMATION_ENABLED==="true"&&Boolean(process.env.CRON_SECRET)&&Boolean(process.env.BLOG_OPENAI_API_KEY),
     autoplanEnabled:process.env.JUDAH_BLOG_AUTOPLAN_ENABLED==="true"});
  }catch{return blogReply({error:"JUDAH calendar not ready. Run migration 013 in the selected Neon branch."},503)}
