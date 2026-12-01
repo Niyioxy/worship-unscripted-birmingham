@@ -16,9 +16,9 @@ export default function SchedulePage(){
  const [topic,setTopic]=useState(""),[tone,setTone]=useState("Warm and reflective"),[length,setLength]=useState("medium"),[dueAt,setDueAt]=useState(localInitial);
  const [selectedPost,setSelectedPost]=useState(""),[publishAt,setPublishAt]=useState(localInitial);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[configured,setConfigured]=useState(false);
- const [loaded,setLoaded]=useState(false);
+ const [loaded,setLoaded]=useState(false),[autoplan,setAutoplan]=useState(false);
  async function refresh(){
-  try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setConfigured(Boolean(r.automationConfigured));setLoaded(true)}
+  try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setConfigured(Boolean(r.automationConfigured));setAutoplan(Boolean(r.autoplanEnabled));setLoaded(true)}
   catch(e){setError(e instanceof Error?e.message:"Unable to load calendar");setLoaded(true)}
  }
  useEffect(()=>{void refresh()},[]);
@@ -37,7 +37,7 @@ export default function SchedulePage(){
   {notice&&<p role="status" style={{background:"#e3f3e7",padding:14,borderRadius:9}}>{notice}</p>}
   <div style={{background:configured?"#e1f1e4":"#fff1d8",borderRadius:12,padding:15,marginBottom:22}}>
    <strong>{configured?"Daily automation configured":"Daily automation not enabled yet"}</strong>
-   <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>Automatic jobs run once daily after production deployment when the CRON_SECRET and JUDAH_BLOG_AUTOMATION_ENABLED settings are enabled. Before then, you can plan content and use Run due jobs manually after the feature is configured.</p>
+   <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} Scheduled publishing requires your separate approval. The daily cron activates only after the Production release and environment setup.</p>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,330px),1fr))",gap:18}}>
    <section style={box}><h2 style={{fontSize:23,marginTop:0}}>Plan a new AI article</h2>
