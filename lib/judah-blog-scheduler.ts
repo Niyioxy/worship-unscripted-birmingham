@@ -18,7 +18,7 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
    max_output_tokens:3000,
    instructions:SYSTEM,
    input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Primary target search phrase (use naturally, never stuff): ${job.primary_keyword||"none selected"}. Related phrases: ${(job.supporting_keywords||[]).join(", ")}. Reader search intent: ${job.search_intent||"informational"}. Editorial angle: ${job.seo_rationale||"Provide a genuinely useful response to the reader"}. Do not assert search volume or rankings. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three relevant ## subheadings and a meaningful conclusion. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
-  }),signal:AbortSignal.timeout(45000),cache:"no-store"
+  }),signal:AbortSignal.timeout(25000),cache:"no-store"
  });
  if(!response.ok)throw Error("AI generation failed (HTTP "+response.status+")");
  const p=await response.json() as {output?:Array<{content?:Array<{type?:string;text?:string}>}>};
@@ -44,7 +44,7 @@ async function chooseTopicsFromKnowledge(slots:Array<{due:Date;weekday:string}>,
  const response=await fetch("https://api.openai.com/v1/responses",{
   method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
   body:JSON.stringify({
-   model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:650,
+   model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:1200,
    instructions:`You are JUDAH, editorial strategist for Worship Unscripted Birmingham.
 Plan exactly ${slots.length} distinct, original, helpful Christian worship blog topics based ONLY on the verified knowledge provided below. You choose topics, not the human editor. Vary teaching, spiritual reflection, practical worship and community guidance. Avoid already-used topics and near duplicates. Never fabricate factual claims, gatherings or biblical quotations.
 Output a valid JSON object with a "topics" array of exactly ${slots.length} objects. Each must contain: "topic" (8–120 characters), "angle" (20–200 characters), "primary_keyword" (3–140 characters), "supporting_keywords" (array of 2–5 relevant short phrases), "search_intent" ("informational" or "local" or "navigational"), and "seo_rationale" (30–200 characters explaining why the article helps a searcher). Avoid competing with existing article pages. If Google Search Console data is included, prioritise queries with impressions but limited clicks when relevant. Keyword themes are research hypotheses; do NOT invent search-volume, ranking, CPC, difficulty or trend measurements. No keyword stuffing. Nothing else.
@@ -52,8 +52,8 @@ KNOWLEDGE BASE:
 ${JUDAH_EDITORIAL_KNOWLEDGE}\nEDITORIAL KEYWORD IDEAS (not search-volume data):\n${JSON.stringify(EDITORIAL_KEYWORD_THEMES)}`,
    input:`Plan topics for ${slots.map(s=>s.weekday+" "+s.due.toISOString().slice(0,10)).join(", ")}.
 Previously written, published or planned topics/headlines (do not repeat):
-${history.slice(0,60).map((t,i)=>`${i+1}. ${t.slice(0,180)}`).join("\n")||"None"}\nReal Search Console query rows, where provided (clicks, impressions, not estimated demand):\n${signals.length?signals.map(s=>`${s.query}: ${s.clicks} clicks, ${s.impressions} impressions`).join("\\n"):"No Search Console query metrics connected. Treat keywords as editorial hypotheses only."}`
-  }),signal:AbortSignal.timeout(25000),cache:"no-store"
+${history.slice(0,60).map((t,i)=>`${i+1}. ${t.slice(0,180)}`).join("\n")||"None"}\nReal Search Console query rows, where provided (clicks, impressions, not estimated demand):\n${signals.length?signals.map(s=>`${s.query}: ${s.clicks} clicks, ${s.impressions} impressions`).join("\n"):"No Search Console query metrics connected. Treat keywords as editorial hypotheses only."}`
+  }),signal:AbortSignal.timeout(20000),cache:"no-store"
  });
  if(!response.ok)throw Error("JUDAH topic research failed with HTTP "+response.status);
  const p=await response.json() as {output?:Array<{content?:Array<{type?:string;text?:string}>}>};
@@ -122,7 +122,7 @@ export async function runJudahBlogSchedule(){
    WHERE id IN (SELECT id FROM public.wu_blog_schedule
      WHERE (state='planned' AND draft_due_at<=now()) OR
        (state='processing' AND started_at<now()-interval '15 minutes' AND attempts<2)
-     ORDER BY draft_due_at ASC LIMIT 2 FOR UPDATE SKIP LOCKED)
+     ORDER BY draft_due_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED)
    RETURNING id,topic,tone,length,draft_due_at,primary_keyword,supporting_keywords,search_intent,seo_rationale`);
  let drafted=0,failed=0;
  for(const job of claim.rows as DraftJob[]){
