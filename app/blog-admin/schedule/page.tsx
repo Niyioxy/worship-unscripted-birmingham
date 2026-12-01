@@ -17,9 +17,9 @@ export default function SchedulePage(){
  const [topic,setTopic]=useState(""),[tone,setTone]=useState("Warm and reflective"),[length,setLength]=useState("medium"),[dueAt,setDueAt]=useState(localInitial);
  const [selectedPost,setSelectedPost]=useState(""),[publishAt,setPublishAt]=useState(localInitial);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[configured,setConfigured]=useState(false);
- const [loaded,setLoaded]=useState(false),[autoplan,setAutoplan]=useState(false);
+ const [loaded,setLoaded]=useState(false),[autoplan,setAutoplan]=useState(false),[gscConnected,setGscConnected]=useState(false);
  async function refresh(){
-  try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setSearchSignals((r.searchSignals||[]) as QuerySignal[]);setConfigured(Boolean(r.automationConfigured));setAutoplan(Boolean(r.autoplanEnabled));setLoaded(true)}
+  try{const r=await request("/api/blog-admin/schedule");setTopics((r.items||[]) as Job[]);setPublishing((r.publishing||[]) as QueuePost[]);setSearchSignals((r.searchSignals||[]) as QuerySignal[]);setConfigured(Boolean(r.automationConfigured));setAutoplan(Boolean(r.autoplanEnabled));setGscConnected(Boolean(r.searchConsoleConnected));setLoaded(true)}
   catch(e){setError(e instanceof Error?e.message:"Unable to load calendar");setLoaded(true)}
  }
  useEffect(()=>{void refresh()},[]);
@@ -86,7 +86,7 @@ export default function SchedulePage(){
    </div>)}
   </section>
   <section style={{...box,marginTop:20}}><h2 style={{fontSize:23,marginTop:0}}>SEO research and keyword evidence</h2><p style={{fontSize:13,lineHeight:1.7}}>JUDAH studies the ministry's knowledge, recent posts and topical keyword ideas, then assigns a primary keyword and search intent to each automatic article. Estimated keyword volumes are never invented.</p>
-    {searchSignals.length===0?<p style={{fontSize:13}}>No measured Google Search Console query data has been imported yet. Keyword briefs are research hypotheses, not confirmed search demand.</p>:<div>{searchSignals.map(s=><p key={s.query} style={{fontSize:13,borderBottom:"1px solid #e2e8e1",padding:"8px 0"}}><strong>{s.query}</strong>: {s.impressions} impressions, {s.clicks} clicks</p>)}</div>}
+    {searchSignals.length===0?<p style={{fontSize:13}}>No measured Google Search Console query data has been imported yet. {gscConnected?"Read-only sync is configured; metrics will appear after a successful scheduled import.":"Read-only Search Console access is not configured; keyword briefs are research hypotheses, not confirmed search demand."}</p>:<div>{searchSignals.map(s=><p key={s.query} style={{fontSize:13,borderBottom:"1px solid #e2e8e1",padding:"8px 0"}}><strong>{s.query}</strong>: {s.impressions} impressions, {s.clicks} clicks</p>)}</div>}
    </section>
   <section style={{...box,marginTop:20}}><h2 style={{fontSize:24,marginTop:0}}>Approved publication queue</h2>
    {publishing.length===0?<p>Nothing scheduled for publication.</p>:publishing.map(p=><div key={p.id} style={{padding:"14px 0",borderTop:"1px solid #e0e5dd"}}>
