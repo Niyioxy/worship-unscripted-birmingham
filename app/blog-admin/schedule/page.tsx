@@ -40,7 +40,7 @@ export default function SchedulePage(){
    <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} Scheduled publishing requires your separate approval. The daily cron activates only after the Production release and environment setup.</p>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,330px),1fr))",gap:18}}>
-   <section style={box}><h2 style={{fontSize:23,marginTop:0}}>Plan a new AI article</h2>
+   <section style={box}><h2 style={{fontSize:23,marginTop:0}}>Optional: suggest a topic yourself</h2><p style={{fontSize:13,lineHeight:1.7}}>JUDAH chooses topics automatically from the Worship Unscripted knowledge base and avoids repeating past articles. You only need this form if you have a specific idea to add.</p>
     <form onSubmit={plan}>
      <label htmlFor="calendar-topic" style={{display:"block",margin:"12px 0 6px",fontWeight:700}}>Topic</label>
      <textarea id="calendar-topic" style={field} rows={3} minLength={8} maxLength={500} required placeholder="e.g. Worship beyond Sunday: how faith shapes everyday life" value={topic} onChange={e=>setTopic(e.target.value)}/>
@@ -71,8 +71,8 @@ export default function SchedulePage(){
     <p style={{fontSize:12,lineHeight:1.7}}>Publication runs at the next daily cron after the approved time, not exactly at the minute entered.</p>
    </section>
   </div>
-  <section style={{...box,marginTop:20}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:24,margin:"0 0 8px"}}>Writing queue</h2><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>void refresh()} disabled={busy} style={{...btn,background:"#66786b"}}><RefreshCw size={15} style={{display:"inline",verticalAlign:"middle"}}/> Refresh</button><button type="button" onClick={()=>void action({action:"run"})} disabled={busy||!configured} style={btn}><PlayCircle size={15} style={{display:"inline",verticalAlign:"middle"}}/> Run due jobs</button></div></div>
-   {!loaded?<p>Loading calendar…</p>:topics.length===0?<p>No scheduled articles yet. Add a topic above to build the editorial calendar.</p>:topics.map(j=><div key={j.id} style={{padding:"15px 0",borderTop:"1px solid #e0e5dd"}}>
+  <section style={{...box,marginTop:20}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:24,margin:"0 0 8px"}}>Writing queue</h2><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>void refresh()} disabled={busy} style={{...btn,background:"#66786b"}}><RefreshCw size={15} style={{display:"inline",verticalAlign:"middle"}}/> Refresh</button><button type="button" onClick={()=>void action({action:"run"})} disabled={busy||!configured} style={btn}><PlayCircle size={15} style={{display:"inline",verticalAlign:"middle"}}/> Let JUDAH plan and write</button></div></div>
+   {!loaded?<p>Loading calendar…</p>:topics.length===0?<p>No scheduled articles yet. When automatic planning is enabled, JUDAH will propose topics using the knowledge base, without requiring you to enter ideas.</p>:topics.map(j=><div key={j.id} style={{padding:"15px 0",borderTop:"1px solid #e0e5dd"}}>
     <strong>{j.post_title||j.topic}</strong>
     <p style={{fontSize:13,margin:"6px 0"}}>Draft due: {format(j.draft_due_at)} · Status: <strong>{j.state}</strong>{j.attempts>0?" · Attempts: "+j.attempts:""}</p>
     {j.last_error&&<p style={{fontSize:12,color:"#913f31"}}>Last error: {j.last_error}</p>}
