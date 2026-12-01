@@ -7,7 +7,7 @@ JUDAH prepares original worship blog drafts from a dated editorial calendar and 
 - `/blog-admin/schedule`: owner-controlled calendar. Add a topic, tone, length, and local UK writing time; view job states; cancel or retry jobs; run jobs manually; approve scheduled publication.
 - `/api/blog-admin/schedule`: authenticated, origin-protected API for the calendar. No secrets returned. A manual run is explicit.
 - `/api/cron/judah-blog`: authenticated scheduled route. Rejects all requests unless `CRON_SECRET` is strong and `JUDAH_BLOG_AUTOMATION_ENABLED=true`.
-- `lib/judah-blog-scheduler.ts`: claims up to two due drafts per run, generates a title, slug, description and full article; saves as a **private draft only**; publishes up to ten **explicitly approved** posts whose scheduled time has arrived; marks failed draft jobs.
+- `lib/judah-blog-scheduler.ts`: optionally plans two curated worship article topics each week (Tuesday and Friday) when `JUDAH_BLOG_AUTOPLAN_ENABLED=true`, then claims up to two due drafts per run, generates a title, slug, description and full article; saves as a **private draft only**; publishes up to ten **explicitly approved** posts whose scheduled time has arrived; marks failed draft jobs.
 - `vercel.json`: cron schedule `0 8 * * *` (once daily, 08:00 UTC). On Vercel's Hobby plan, actual execution can be within the scheduled hour. All user-entered dates are converted to UTC and displayed in UK local time.
 
 ## Data safety
@@ -27,6 +27,7 @@ Scope to **Preview**, Git branch `feature/self-service-blog-manager` for testing
 - Existing `BLOG_OPENAI_API_KEY`, optionally `BLOG_AI_MODEL`
 - New `CRON_SECRET`: random secret **at least 32 characters**, generated privately.
 - New `JUDAH_BLOG_AUTOMATION_ENABLED=true` to allow manual test runs in Preview; the Vercel cron itself runs on Production after release.
+- Optional `JUDAH_BLOG_AUTOPLAN_ENABLED=true` to let JUDAH choose two curated topics each week and schedule their private drafts automatically. Otherwise manually plan topics.
 
 Never paste any key into the chat, documentation or GitHub. `CRON_SECRET` must not be identical to `BLOG_SESSION_SECRET`.
 
@@ -45,7 +46,7 @@ Never paste any key into the chat, documentation or GitHub. `CRON_SECRET` must n
 Production deployment registration of the daily job is explicit through `vercel.json`. Configure `CRON_SECRET`, `JUDAH_BLOG_AUTOMATION_ENABLED=true` and an appropriately funded direct AI API key in **Production** only after successful Preview testing and explicit approval. Until then, no autonomous jobs will run.
 
 ## Caveats
-- This is a dated **topic queue**, not yet an automatic topic-research or full multi-month strategy generator. The editor chooses and schedules topics.
+- This is a dated **topic queue** with optional curated automatic topic planning, not AI-driven live research or a multi-month search strategy. Editors may also choose and schedule their own topics.
 - A daily cron does not guarantee minute-exact posting, especially on the Hobby plan.
 - No AI images are automatically generated. Select a suitable Pexels or approved photo in the Blog Manager.
 - If a cron job fails, inspect Vercel logs and the job's status. It will not silently publish unfinished text.
