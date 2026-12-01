@@ -1,3 +1,4 @@
+import {searchConsoleConfigured} from "@/lib/judah-search-console";
 import type {NextRequest} from "next/server";
 import {blogBlocked,blogDb,blogReply,clean} from "@/lib/blog-manager";
 import {runJudahBlogSchedule} from "@/lib/judah-blog-scheduler";
@@ -23,7 +24,8 @@ export async function GET(req:NextRequest){
     FROM public.wu_blog_posts WHERE scheduled_publish_at IS NOT NULL ORDER BY scheduled_publish_at ASC LIMIT 100`);
   return blogReply({ok:true,items:rows.rows,publishing:pending.rows,searchSignals:searchSignals.rows,
     automationConfigured:process.env.JUDAH_BLOG_AUTOMATION_ENABLED==="true"&&Boolean(process.env.CRON_SECRET)&&Boolean(process.env.BLOG_OPENAI_API_KEY),
-    autoplanEnabled:process.env.JUDAH_BLOG_AUTOPLAN_ENABLED==="true"});
+    autoplanEnabled:process.env.JUDAH_BLOG_AUTOPLAN_ENABLED==="true",
+    searchConsoleConnected:process.env.JUDAH_GSC_SYNC_ENABLED==="true"&&searchConsoleConfigured()});
  }catch{return blogReply({error:"JUDAH calendar not ready. Run migration 013 in the selected Neon branch."},503)}
 }
 export async function POST(req:NextRequest){
