@@ -66,7 +66,7 @@ async function planUpcomingTopics(){
   const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at)
     SELECT $1,'Warm and reflective','medium',$2::timestamptz
     WHERE NOT EXISTS(SELECT 1 FROM public.wu_blog_schedule WHERE draft_due_at=$2::timestamptz AND topic=$1)
-    RETURNING id`,[topic,due.toISOString()]);
+    ON CONFLICT (topic,draft_due_at) DO NOTHING RETURNING id`,[topic,due.toISOString()]);
   added+=r.rowCount||0;
  }
  return added;
