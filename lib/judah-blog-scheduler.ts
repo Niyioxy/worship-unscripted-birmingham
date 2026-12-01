@@ -1,8 +1,9 @@
+import {JUDAH_EDITORIAL_KNOWLEDGE} from "@/lib/judah-editorial-knowledge";
 import {blogDb} from "@/lib/blog-manager";
 
 export type BlogDraft={title:string;slug:string;excerpt:string;body:string};
 export type DraftJob={id:number;topic:string;tone:string;length:"short"|"medium"|"long";draft_due_at:string};
-const SYSTEM=`You are JUDAH, editorial writing assistant for Worship Unscripted Birmingham, an independent, Christ-centred, interdenominational worship initiative in Birmingham, UK. Write original, thoughtful, natural British English about worship, prayer, Scripture, musical participation, unity and fellowship. It is NOT a new church. The first gathering's date, venue and registration are not confirmed. Never invent events, attendance, testimonies, names, guest speakers, Bible quotations, partners or venue bookings. Use Scripture references cautiously and avoid making unsupported claims. Return a JSON object with exactly title, slug, excerpt and body. Body is plain text, with optional ## headings, no HTML or markdown links. The article needs human editorial review before publication.`;
+const SYSTEM=`You are JUDAH, editorial writing assistant for Worship Unscripted Birmingham, an independent, Christ-centred, interdenominational worship initiative in Birmingham, UK. Write original, thoughtful, natural British English about worship, prayer, Scripture, musical participation, unity and fellowship. It is NOT a new church. The first gathering's date, venue and registration are not confirmed. Never invent events, attendance, testimonies, names, guest speakers, Bible quotations, partners or venue bookings. Use Scripture references cautiously and avoid making unsupported claims. Return a JSON object with exactly title, slug, excerpt and body. Body is plain text, with optional ## headings, no HTML or markdown links. The article needs human editorial review before publication.\n${JUDAH_EDITORIAL_KNOWLEDGE}`;
 function clean(v:unknown,max:number){return typeof v==="string"?v.trim().slice(0,max):""}
 function validSlug(s:string){return s.length>=3 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)}
 function slugify(title:string){return title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 -]/g,"").trim().replace(/\s+/g,"-").replace(/-+/g,"-").slice(0,110).replace(/-$/,"")}
@@ -30,43 +31,65 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
  if(!title||!excerpt||body.length<100||!validSlug(slug))throw Error("AI article is missing required fields");
  return {title,slug,excerpt,body};
 }
-const TOPICS = [
- "Why sincere worship matters beyond musical performance",
- "How prayer and Scripture shape meaningful Christian worship",
- "Worship beyond denominations: unity without losing identity",
- "The role of fellowship in a growing worship community",
- "What it means to worship in spirit and truth",
- "Serving with humility in a worship ministry",
- "The place of gratitude in everyday Christian worship",
- "Why preparing well and remaining Spirit-led belong together",
- "Encouraging new worshippers to participate without pressure",
- "Christian worship as a response to God's character",
- "Listening and making room for others in worship",
- "How musicians can serve a congregation rather than perform",
- "Building Christian friendships across cultures and traditions",
- "The connection between worship and everyday obedience",
- "Worship through life's difficult seasons",
- "A biblical reflection on prayer, singing and community"
-];
+type ProposedTopic={topic:string;angle:string};
+async function chooseTopicsFromKnowledge(slots:Array<{due:Date;weekday:string}>, history:string[]):Promise<ProposedTopic[]>{
+ const key=process.env.BLOG_OPENAI_API_KEY;
+ if(!key)throw Error("No OpenAI API key configured for JUDAH topic planning");
+ const response=await fetch("https://api.openai.com/v1/responses",{
+  method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
+  body:JSON.stringify({
+   model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:650,
+   instructions:`You are JUDAH, editorial strategist for Worship Unscripted Birmingham.
+Plan exactly ${slots.length} distinct, original, helpful Christian worship blog topics based ONLY on the verified knowledge provided below. You choose topics, not the human editor. Vary teaching, spiritual reflection, practical worship and community guidance. Avoid already-used topics and near duplicates. Never fabricate factual claims, gatherings or biblical quotations.
+Output a valid JSON object with a "topics" array of exactly ${slots.length} objects, each with string fields "topic" (8–120 characters) and "angle" (20–200 characters). Nothing else.
+KNOWLEDGE BASE:
+${JUDAH_EDITORIAL_KNOWLEDGE}`,
+   input:`Plan topics for ${slots.map(s=>s.weekday+" "+s.due.toISOString().slice(0,10)).join(", ")}.
+Previously written, published or planned topics/headlines (do not repeat):
+${history.slice(0,60).map((t,i)=>`${i+1}. ${t.slice(0,180)}`).join("\n")||"None"}`
+  }),signal:AbortSignal.timeout(25000),cache:"no-store"
+ });
+ if(!response.ok)throw Error("JUDAH topic research failed with HTTP "+response.status);
+ const p=await response.json() as {output?:Array<{content?:Array<{type?:string;text?:string}>}>};
+ const value=(p.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n").trim();
+ let parsed:unknown;
+ try{parsed=JSON.parse(value.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""))}catch{throw Error("JUDAH returned invalid topic-plan JSON")}
+ const topics=(parsed as {topics?:unknown})?.topics;
+ if(!Array.isArray(topics)||topics.length!==slots.length)throw Error("JUDAH did not propose the expected number of topics");
+ const planned=topics.map((item):ProposedTopic=>{
+  const t=item as Record<string,unknown>;return {topic:clean(t?.topic,120),angle:clean(t?.angle,200)};
+ });
+ if(planned.some(t=>t.topic.length<8||t.angle.length<20))throw Error("JUDAH returned incomplete topic proposals");
+ const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+ const old=new Set(history.map(normalize));
+ if(planned.some(p=>old.has(normalize(p.topic)))||new Set(planned.map(p=>normalize(p.topic))).size!==planned.length)
+  throw Error("JUDAH proposed a duplicate topic; retry later");
+ return planned;
+}
 async function planUpcomingTopics(){
  if(process.env.JUDAH_BLOG_AUTOPLAN_ENABLED!=="true")return 0;
- const db=blogDb();
- // Schedule two future writing slots per week (Tuesday and Friday at 08:00 UTC).
- // Automatic topic planning is idempotent and does not publish articles.
- let added=0;
- for(const [n,day] of [2,5].entries()){
-  const now=new Date(),due=new Date(now);
-  due.setUTCHours(8,0,0,0);
-  const desired=[2,5][n];
+ const db=blogDb(),now=new Date();
+ const slots:Array<{due:Date;weekday:string}>=[];
+ for(const [n,desired] of [2,5].entries()){
+  const due=new Date(now);due.setUTCHours(8,0,0,0);
   let offset=(desired-due.getUTCDay()+7)%7;
   if(offset===0&&due.getTime()<=now.getTime())offset=7;
   due.setUTCDate(due.getUTCDate()+offset);
-  const index=Math.floor(due.getTime()/(7*86400000))*2+n;
-  const topic=TOPICS[((index%TOPICS.length)+TOPICS.length)%TOPICS.length];
+  const exists=await db.query("SELECT id FROM public.wu_blog_schedule WHERE draft_due_at=$1 LIMIT 1",[due.toISOString()]);
+  if(!exists.rowCount)slots.push({due,weekday:n===0?"Tuesday":"Friday"});
+ }
+ if(!slots.length)return 0;
+ const past=await db.query(`SELECT topic AS heading FROM public.wu_blog_schedule
+   UNION ALL SELECT title AS heading FROM public.wu_blog_posts
+   ORDER BY heading LIMIT 200`);
+ const history=past.rows.map((r:{heading:string})=>r.heading);
+ const selected=await chooseTopicsFromKnowledge(slots,history);
+ let added=0;
+ for(let i=0;i<slots.length;i++){
+  const topic=selected[i].topic;
   const r=await db.query(`INSERT INTO public.wu_blog_schedule(topic,tone,length,draft_due_at)
-    SELECT $1,'Warm and reflective','medium',$2::timestamptz
-    WHERE NOT EXISTS(SELECT 1 FROM public.wu_blog_schedule WHERE draft_due_at=$2::timestamptz AND topic=$1)
-    ON CONFLICT (topic,draft_due_at) DO NOTHING RETURNING id`,[topic,due.toISOString()]);
+    VALUES($1,'Warm and reflective','medium',$2)
+    ON CONFLICT (draft_due_at) DO NOTHING RETURNING id`,[topic,slots[i].due.toISOString()]);
   added+=r.rowCount||0;
  }
  return added;
