@@ -1,3 +1,4 @@
+import {getVercelIdentityToken} from "@/lib/judah-search-console";
 import {searchConsoleConfigured} from "@/lib/judah-search-console";
 import type {NextRequest} from "next/server";
 import {blogBlocked,blogDb,blogReply,clean} from "@/lib/blog-manager";
@@ -47,7 +48,7 @@ export async function POST(req:NextRequest){
   }
   if(action==="run"){
    if(process.env.JUDAH_BLOG_AUTOMATION_ENABLED!=="true")return blogReply({error:"Enable JUDAH_BLOG_AUTOMATION_ENABLED after testing migration 013."},503);
-   const result=await runJudahBlogSchedule();
+   const result=await runJudahBlogSchedule(getVercelIdentityToken(req.headers));
    return blogReply({ok:true,...result});
   }
   if(!Number.isSafeInteger(id)||id<=0)return blogReply({error:"Invalid ID"},400);
