@@ -107,10 +107,10 @@ async function planUpcomingTopics(){
  }
  return added;
 }
-export async function runJudahBlogSchedule(){
+export async function runJudahBlogSchedule(oidcToken:string){
  const db=blogDb();
  let planned=0,planningError:string|null=null,searchConsoleError:string|null=null,searchConsoleRows=0;
- try{const gsc=await syncJudahSearchQueries();searchConsoleRows=gsc.rows}
+ try{const gsc=await syncJudahSearchQueries(oidcToken);searchConsoleRows=gsc.rows}
  catch(e){searchConsoleError=e instanceof Error?e.message.slice(0,130):"Search Console sync unavailable"}
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
  // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
