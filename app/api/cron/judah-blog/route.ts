@@ -1,3 +1,4 @@
+import {getVercelIdentityToken} from "@/lib/judah-search-console";
 import type {NextRequest} from "next/server";
 import {timingSafeEqual} from "node:crypto";
 import {blogReply} from "@/lib/blog-manager";
@@ -12,6 +13,6 @@ export async function GET(req:NextRequest){
  const expected="Bearer "+process.env.CRON_SECRET;
  if(auth.length!==expected.length||!timingSafeEqual(Buffer.from(auth),Buffer.from(expected)))
   return blogReply({error:"Unauthorised"},401);
- try{return blogReply({ok:true,...await runJudahBlogSchedule()})}
+ try{return blogReply({ok:true,...await runJudahBlogSchedule(getVercelIdentityToken(req.headers))})}
  catch{return blogReply({error:"Scheduling run failed; check server logs"},503)}
 }
