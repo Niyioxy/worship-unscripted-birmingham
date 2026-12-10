@@ -29,10 +29,10 @@ export function searchConsoleConfigurationStatus(){
  const service=(process.env.GSC_SERVICE_ACCOUNT_EMAIL||SERVICE_ACCOUNT).trim();
  const property=(process.env.GSC_PROPERTY_URL||"").trim();
  const fields={
-  projectNumber:/^\\d{6,20}$/.test(number),
+  projectNumber:/^\d{6,20}$/.test(number),
   poolId:/^[a-z][a-z0-9-]{3,31}$/.test(pool),
   providerId:/^[a-z][a-z0-9-]{3,31}$/.test(provider),
-  serviceAccount:/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\\.iam\\.gserviceaccount\\.com$/.test(service),
+  serviceAccount:/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.iam\.gserviceaccount\.com$/.test(service),
   searchProperty:property.startsWith("https://")||property.startsWith("sc-domain:")
  };
  return {configured:Object.values(fields).every(Boolean),fields};
