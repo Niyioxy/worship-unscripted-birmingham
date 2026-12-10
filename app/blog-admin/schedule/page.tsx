@@ -11,7 +11,7 @@ const field={width:"100%",padding:"11px 13px",font:"inherit",boxSizing:"border-b
 const btn={padding:"10px 14px",background:"#214b3d",color:"white",border:"none",borderRadius:9,fontWeight:700,cursor:"pointer"} as const;
 function format(date:string){return new Date(date).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/London"})}
 function localInitial(){const d=new Date(Date.now()+86400000);return String(d.getFullYear())+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+"T08:00"}
-async function request(url:string,options?:RequestInit){const r=await fetch(url,{cache:"no-store",...options});const j=await r.json() as Record<string,unknown>;if(!r.ok)throw Error(String(j.error||"Request failed"));return j}
+async function request(url:string,options?:RequestInit){const r=await fetch(url,{cache:"no-store",...options});const j=await r.json() as Record<string,unknown>;if(!r.ok){const checks=j.configuration as Record<string,boolean>|undefined;const missing=checks?Object.entries(checks).filter(([,ok])=>!ok).map(([key])=>key):[];throw Error(String(j.error||"Request failed")+(missing.length?" Missing or invalid: "+missing.join(", "):""))}return j}
 export default function SchedulePage(){
  const [topics,setTopics]=useState<Job[]>([]),[publishing,setPublishing]=useState<QueuePost[]>([]),[searchSignals,setSearchSignals]=useState<QuerySignal[]>([]);
  const [topic,setTopic]=useState(""),[tone,setTone]=useState("Warm and reflective"),[length,setLength]=useState("medium"),[dueAt,setDueAt]=useState(localInitial);
