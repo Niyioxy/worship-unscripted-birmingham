@@ -1,11 +1,11 @@
 import type {NextRequest} from "next/server";
 import {blogBlocked,blogReply} from "@/lib/blog-manager";
-import {searchConsoleConfigured,checkJudahSearchConsoleConnection,syncJudahSearchQueries,getVercelIdentityToken} from "@/lib/judah-search-console";
+import {searchConsoleConfigured,searchConsoleConfigurationStatus,checkJudahSearchConsoleConnection,syncJudahSearchQueries,getVercelIdentityToken} from "@/lib/judah-search-console";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function GET(req:NextRequest){
  const blocked=blogBlocked(req);if(blocked)return blocked;
- return blogReply({ok:true,configured:searchConsoleConfigured(),
+ return blogReply({ok:true,configured:searchConsoleConfigured(),configuration:searchConsoleConfigurationStatus().fields,
   enabled:process.env.JUDAH_GSC_SYNC_ENABLED==="true",
   propertyConfigured:Boolean(process.env.GSC_PROPERTY_URL)});
 }
@@ -14,7 +14,7 @@ export async function POST(req:NextRequest){
  let input:unknown;try{input=await req.json()}catch{return blogReply({error:"Invalid request"},400)}
  const action=(input as {action?:unknown})?.action;
  if(action!=="test"&&action!=="sync")return blogReply({error:"Unknown action"},400);
- if(!searchConsoleConfigured())return blogReply({error:"Configure the Google Workload Identity Federation identifiers in Vercel Preview"},503);
+ if(!searchConsoleConfigured())return blogReply({error:"The Google connection has missing or invalid Preview settings. See the readiness checklist below.",configuration:searchConsoleConfigurationStatus().fields},503);
  const oidcToken=getVercelIdentityToken(req.headers);
  const test=await checkJudahSearchConsoleConnection(oidcToken);
  if(!test.connected)return blogReply({ok:false,connected:false,reason:test.reason,error:
