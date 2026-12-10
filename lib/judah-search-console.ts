@@ -22,6 +22,21 @@ function federationDetails(){
  const audience=`//iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`;
  return {audience,service};
 }
+export function searchConsoleConfigurationStatus(){
+ const number=(process.env.GSC_WIF_PROJECT_NUMBER||"").trim();
+ const pool=(process.env.GSC_WIF_POOL_ID||"").trim();
+ const provider=(process.env.GSC_WIF_PROVIDER_ID||"").trim();
+ const service=(process.env.GSC_SERVICE_ACCOUNT_EMAIL||SERVICE_ACCOUNT).trim();
+ const property=(process.env.GSC_PROPERTY_URL||"").trim();
+ const fields={
+  projectNumber:/^\\d{6,20}$/.test(number),
+  poolId:/^[a-z][a-z0-9-]{3,31}$/.test(pool),
+  providerId:/^[a-z][a-z0-9-]{3,31}$/.test(provider),
+  serviceAccount:/^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\\.iam\\.gserviceaccount\\.com$/.test(service),
+  searchProperty:property.startsWith("https://")||property.startsWith("sc-domain:")
+ };
+ return {configured:Object.values(fields).every(Boolean),fields};
+}
 export function searchConsoleConfigured(){
  try{federationDetails();return Boolean(process.env.GSC_PROPERTY_URL)}catch{return false}
 }
