@@ -54,7 +54,7 @@ async function googleToken(oidcToken:string){
    audience,grantType:"urn:ietf:params:oauth:grant-type:token-exchange",
    requestedTokenType:"urn:ietf:params:oauth:token-type:access_token",
    subjectTokenType:"urn:ietf:params:oauth:token-type:jwt",
-   subjectToken:oidcToken,scope:GOOGLE_SCOPE
+   subjectToken:oidcToken,scope:"https://www.googleapis.com/auth/cloud-platform"
   }),signal:AbortSignal.timeout(9000),cache:"no-store"
  });
  if(!stsResponse.ok)throw Error("Google federation rejected Vercel identity (HTTP "+stsResponse.status+")");
