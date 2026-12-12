@@ -99,12 +99,12 @@ export default function SchedulePage(){
   <section style={{...box,marginTop:20}}><h2 style={{fontSize:23,marginTop:0}}>SEO research and keyword evidence</h2>
     <div style={{display:"flex",gap:9,flexWrap:"wrap",margin:"12px 0"}}>
       <button type="button" disabled={gscBusy} style={{...btn,fontSize:13}} onClick={()=>void checkGoogle("test")}>{gscBusy?"Checking…":"Test Google connection"}</button>
-      <button type="button" disabled={gscBusy||!gscConnected} style={{...btn,background:"#596d62",fontSize:13}} onClick={()=>void checkGoogle("sync")}>Import search data</button>
+      <button type="button" disabled={gscBusy} style={{...btn,background:"#596d62",fontSize:13,cursor:gscBusy?"wait":"pointer"}} onClick={()=>void checkGoogle("sync")}>Import search data</button>
       <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" style={{fontSize:13,alignSelf:"center",color:"#234b3f"}}>Open Google Search Console</a>
     </div>
     {gscMessage&&<p role="status" style={{fontSize:13,padding:10,background:"#f5f2e8",borderRadius:8}}>{gscMessage}</p>}
 <p style={{fontSize:13,lineHeight:1.7}}>JUDAH studies the ministry's knowledge, recent posts and topical keyword ideas, then assigns a primary keyword and search intent to each automatic article. Estimated keyword volumes are never invented.</p>
-    {searchSignals.length===0?<p style={{fontSize:13}}>No measured Google Search Console query data has been imported yet. {gscConnected?"Read-only sync is configured; metrics will appear after a successful scheduled import.":"Read-only Search Console access is not configured; keyword briefs are research hypotheses, not confirmed search demand."}</p>:<div>{searchSignals.map(s=><p key={s.query} style={{fontSize:13,borderBottom:"1px solid #e2e8e1",padding:"8px 0"}}><strong>{s.query}</strong>: {s.impressions} impressions, {s.clicks} clicks</p>)}</div>}
+    {searchSignals.length===0?<p style={{fontSize:13}}>No measured Google Search Console query data has been imported yet. {gscConnected?"Sync is enabled in the calendar; click Import search data to retrieve any available metrics.":"Calendar sync is not enabled or the calendar data could not load. The import button can now report the reason."}</p>:<div>{searchSignals.map(s=><p key={s.query} style={{fontSize:13,borderBottom:"1px solid #e2e8e1",padding:"8px 0"}}><strong>{s.query}</strong>: {s.impressions} impressions, {s.clicks} clicks</p>)}</div>}
    </section>
   <section style={{...box,marginTop:20}}><h2 style={{fontSize:24,marginTop:0}}>Approved publication queue</h2>
    {publishing.length===0?<p>Nothing scheduled for publication.</p>:publishing.map(p=><div key={p.id} style={{padding:"14px 0",borderTop:"1px solid #e0e5dd"}}>
