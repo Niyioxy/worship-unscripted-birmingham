@@ -6,7 +6,8 @@ import Link from "next/link";
 import {ArrowLeft,BookOpenText,Check,ExternalLink,Eye,FilePlus2,LockKeyhole,LogOut,Save,Send,Undo2,Sparkles,ShieldCheck} from "lucide-react";
 
 type AiArticle={title:string;slug:string;excerpt:string;body:string};
-type ScriptureResult={verdict:"needs_attention"|"no_targeted_errors_detected";critical:string[];advisory:string[];scope:string;checkedAt:string};
+type ScriptureFinding={severity:"critical"|"advisory";category:string;message:string;suggestedCorrection:string;citation?:string};
+type ScriptureResult={verdict:"needs_attention"|"no_targeted_errors_detected";critical:string[];advisory:string[];findings:ScriptureFinding[];references:{text:string;chapterWithinRange:boolean;verseTextVerified:false}[];scope:string;checkedAt:string};
 type PexelsPhoto={id:number;preview:string;image:string;alt:string;photographer:string;source:string};
 type Post={id:number;cover_photo_credit:string;cover_photo_source:string|null;slug:string;title:string;excerpt:string;body:string;cover_image_url:string|null;cover_image_alt:string;status:"draft"|"published"|"archived";updated_at:string};
 const control={width:"100%",padding:"12px 14px",border:"1px solid #bccac2",borderRadius:10,font:"inherit",boxSizing:"border-box" as const};
@@ -227,10 +228,18 @@ export default function BlogManager(){
       <button type="button" style={{...button,display:"inline-flex",alignItems:"center",gap:8}} disabled={scriptureChecking||body.trim().length<20} onClick={()=>void checkScripture()}><ShieldCheck size={17}/>{scriptureChecking?"Checking…":"Check Biblical Accuracy"}</button>
       {scriptureResult&&scriptureResult.body!==body&&<p role="status" style={{color:"#795123",fontSize:13}}>The article has changed since the last check. Run the check again for current results.</p>}
       {scriptureResult&&scriptureResult.body===body&&<div role="status" style={{marginTop:14,fontSize:13,lineHeight:1.65}}>
-       <strong>{scriptureResult.result.critical.length?"Issues needing correction":"No targeted errors detected"}</strong>
-       {scriptureResult.result.critical.length>0&&<ul>{scriptureResult.result.critical.map((issue,i)=><li key={i}>{issue}</li>)}</ul>}
-       {scriptureResult.result.advisory.length>0&&<><p><strong>Additional cautions</strong></p><ul>{scriptureResult.result.advisory.map((issue,i)=><li key={i}>{issue}</li>)}</ul></>}
+       <strong>{scriptureResult.result.critical.length?"Issues needing correction":"No errors found by current targeted checks"}</strong>
+       {(scriptureResult.result.findings||[]).map((finding,i)=><div key={i} style={{margin:"12px 0",padding:12,background:finding.severity==="critical"?"#fff0e9":"#f8f4e8",borderRadius:8}}>
+        <p style={{margin:"0 0 6px",fontWeight:700}}>{finding.severity==="critical"?"Correction required":"Context to review"} · {finding.category.replace(/_/g," ")}</p>
+        <p style={{margin:"0 0 7px"}}>{finding.message}</p>
+        <p style={{margin:"0 0 7px"}}><strong>Suggested wording:</strong> {finding.suggestedCorrection}</p>
+        <button type="button" style={{...button,padding:"6px 10px",fontSize:12,background:"#647a6d"}} onClick={()=>void navigator.clipboard.writeText(finding.suggestedCorrection)}>Copy suggested wording</button>
+       </div>)}
+       {scriptureResult.result.references?.length>0&&<details style={{marginTop:10}}><summary>Recognised Bible references ({scriptureResult.result.references.length})</summary>
+        <ul>{scriptureResult.result.references.map((ref,i)=><li key={i}>{ref.text}: {ref.chapterWithinRange?"chapter exists":"chapter out of range"}; verse text not verified</li>)}</ul>
+       </details>}
        <p style={{color:"#596b60"}}>{scriptureResult.result.scope}</p>
+       <button type="button" disabled={scriptureChecking} onClick={()=>void checkScripture()} style={{...button,background:"#647a6d",padding:"8px 12px"}}>Recheck current article</button>
       </div>}
      </div>
      <p style={{fontSize:12,color:"#4d6258"}}>Plain text with standalone section headings. No hashtags, HTML or scripts. Links can be added as full HTTPS addresses.</p>
