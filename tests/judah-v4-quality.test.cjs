@@ -38,3 +38,28 @@ test("Repeating lengthy paragraphs is detected",()=>{
 test("Hash symbols are removed without deleting the heading text",()=>{
  assert.equal(stripBlogHashes("## Worship in Everyday Life\n\n#Prayer and #Worship"),"Worship in Everyday Life\n\nPrayer and Worship");
 });
+
+test("Flag the incorrect attribution of Psalm 42 to King David",()=>{
+ const body="Likewise, King David, especially in Psalm 42, expresses deep anguish yet still longs for God's presence.";
+ const r=inspectEditorialDraft({...article,body:longBody+"\n\n"+body},"medium");
+ assert.equal(r.status,"needs_attention");
+ assert.ok(r.issues.some(x=>x.includes("sons of Korah")));
+});
+test("Do not flag a correctly attributed Psalm 42",()=>{
+ const body="Psalm 42 is attributed in its superscription to the sons of Korah, and its writer describes longing for God.";
+ const r=inspectEditorialDraft({...article,body:longBody+"\n\n"+body},"medium");
+ assert.equal(r.status,"review_ready");
+ assert.ok(!r.issues.some(x=>x.includes("not attributed to David")));
+});
+test("Flag a direct individual promise from Jeremiah 29:11 without exile context",()=>{
+ const body="Jeremiah 29:11 guarantees God's good plans for us, so every believer can expect a comfortable future.";
+ const r=inspectEditorialDraft({...article,body:longBody+"\n\n"+body},"medium");
+ assert.equal(r.status,"needs_attention");
+ assert.ok(r.issues.some(x=>x.includes("exilic context")));
+});
+test("Allow Jeremiah 29:11 with its original exilic context",()=>{
+ const body="Jeremiah 29:11 was originally addressed to Judah in Babylonian exile, not as an unconditional guarantee of immediate comfort to everyone.";
+ const r=inspectEditorialDraft({...article,body:longBody+"\n\n"+body},"medium");
+ assert.equal(r.status,"review_ready");
+ assert.ok(!r.issues.some(x=>x.includes("exilic context")));
+});
