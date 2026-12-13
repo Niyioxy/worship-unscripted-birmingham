@@ -1,3 +1,4 @@
+import {stripBlogHashes} from "@/lib/blog-text";
 import {syncJudahSearchQueries} from "@/lib/judah-search-console";
 import {JUDAH_EDITORIAL_KNOWLEDGE} from "@/lib/judah-editorial-knowledge";
 import {blogDb} from "@/lib/blog-manager";
@@ -18,7 +19,7 @@ EDITORIAL STANDARD V2:
 - Finish with a meaningful reflection, thoughtful question or concrete practice the reader can try. Avoid generic summary-only conclusions.
 - Include a clear, accurate article title; concise, useful SEO excerpt; and readable lowercase hyphenated slug. Use search phrases naturally, never claim unverified search volumes or rankings.
 - Never invent events, dates, attendance, testimonies, names, guest speakers, miracle claims, partner endorsements, Bible quotations, bookings, or registration availability. Do not imply proposed gatherings have already happened.
-- Return ONLY a JSON object with exactly title, slug, excerpt and body. Body is plain text with optional ## headings, no HTML or markdown links. Human editorial review is required before any publication.
+- Return ONLY a JSON object with exactly title, slug, excerpt and body. Body is plain text with headings as standalone lines separated by blank lines. Never include # characters, hashtags, Markdown heading markers or HTML or markdown links. Human editorial review is required before any publication.
 
 VERIFIED MINISTRY KNOWLEDGE:
 ${JUDAH_EDITORIAL_KNOWLEDGE}`;
@@ -35,7 +36,7 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,
    max_output_tokens:3000,
    instructions:SYSTEM,
-   input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Primary target search phrase (use naturally, never stuff): ${job.primary_keyword||"none selected"}. Related phrases: ${(job.supporting_keywords||[]).join(", ")}. Reader search intent: ${job.search_intent||"informational"}. Editorial angle: ${job.seo_rationale||"Provide a genuinely useful response to the reader"}. Do not assert search volume or rankings. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three helpful ## subheadings when useful. Where Scripture is central, give accurate passage context, two or three relevant supporting references, a fair treatment of meaningful interpretive differences, and specific real-life application. End with a practical reflection or question rather than a generic recap. Make each paragraph add a distinct idea. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
+   input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Primary target search phrase (use naturally, never stuff): ${job.primary_keyword||"none selected"}. Related phrases: ${(job.supporting_keywords||[]).join(", ")}. Reader search intent: ${job.search_intent||"informational"}. Editorial angle: ${job.seo_rationale||"Provide a genuinely useful response to the reader"}. Do not assert search volume or rankings. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three helpful standalone subheadings without # symbols or Markdown markers when useful. Where Scripture is central, give accurate passage context, two or three relevant supporting references, a fair treatment of meaningful interpretive differences, and specific real-life application. End with a practical reflection or question rather than a generic recap. Make each paragraph add a distinct idea. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
   }),signal:AbortSignal.timeout(25000),cache:"no-store"
  });
  if(!response.ok)throw Error("AI generation failed (HTTP "+response.status+")");
@@ -47,7 +48,7 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
  const proposal=clean(o.slug,120);
  const slug=validSlug(proposal)?proposal:slugify(title);
  if(!title||!excerpt||body.length<100||!validSlug(slug))throw Error("AI article is missing required fields");
- return {title,slug,excerpt,body};
+ return {title,slug,excerpt,body:stripBlogHashes(body)};
 }
 // Separate editorial pass for autonomous drafts. No publishing occurs in this function.
 export async function reviewScheduledBlogDraft(job:DraftJob,article:BlogDraft):Promise<BlogDraft>{
@@ -57,7 +58,7 @@ export async function reviewScheduledBlogDraft(job:DraftJob,article:BlogDraft):P
   method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
   body:JSON.stringify({
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:3600,
-   instructions:`You are a careful, independent Christian editorial reviewer for Worship Unscripted Birmingham. Assess and improve the supplied draft before it reaches a human editor. Check: (1) a clear article thesis and whether the title's question is answered; (2) Scripture context, reference accuracy and responsible distinction between biblical text, interpretation and application; (3) Christ-centred theological clarity without claiming contested views as certain; (4) specific, realistic Christian-life applications; (5) fresh, natural British English without repeated filler or a redundant closing summary; (6) the ministry's actual, provisional status without invented events, testimonies, venues, speakers, results or quotations; (7) natural SEO language and accurate excerpt. Do not assert you have independently verified biblical quotations or facts with external sources. Improve the text directly where necessary. You MUST NOT approve content with serious factual, biblical or invented-ministry claims you cannot responsibly correct. Respond ONLY with valid JSON containing exactly these keys: approved (boolean), issues (array of short strings, up to 5), article (object with exactly title, slug, excerpt, body). If approved is false, issues must explain why. No HTML, markdown links or fabricated quotations. Keep the article similar in intended topic and approximate length. Human editorial review is still mandatory.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
+   instructions:`You are a careful, independent Christian editorial reviewer for Worship Unscripted Birmingham. Assess and improve the supplied draft before it reaches a human editor. Check: (1) a clear article thesis and whether the title's question is answered; (2) Scripture context, reference accuracy and responsible distinction between biblical text, interpretation and application; (3) Christ-centred theological clarity without claiming contested views as certain; (4) specific, realistic Christian-life applications; (5) fresh, natural British English without repeated filler or a redundant closing summary; (6) the ministry's actual, provisional status without invented events, testimonies, venues, speakers, results or quotations; (7) natural SEO language and accurate excerpt. Do not assert you have independently verified biblical quotations or facts with external sources. Improve the text directly where necessary. You MUST NOT approve content with serious factual, biblical or invented-ministry claims you cannot responsibly correct. Respond ONLY with valid JSON containing exactly these keys: approved (boolean), issues (array of short strings, up to 5), article (object with exactly title, slug, excerpt, body). If approved is false, issues must explain why. No # symbols, hashtags, Markdown heading markers, HTML, markdown links or fabricated quotations. Keep the article similar in intended topic and approximate length. Human editorial review is still mandatory.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
    input:JSON.stringify({topic:job.topic,length:job.length,primary_keyword:job.primary_keyword||"",article})
   }),signal:AbortSignal.timeout(30000),cache:"no-store"
  });
