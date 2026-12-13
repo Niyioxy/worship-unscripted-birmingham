@@ -3,7 +3,8 @@ import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {CalendarClock,ArrowLeft,RefreshCw,PlayCircle,Send,SquarePen} from "lucide-react";
 
-type Job={id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number;primary_keyword:string|null;supporting_keywords:string[];search_intent:string|null;seo_rationale:string|null;seo_source:string};
+type EditorialReport={version:string;status:string;overall:number;scores:Record<string,number>;issues:string[];scriptureReferences:string[];scriptureCheck:string;revisionCount:number;reviewedAt:string};
+type Job={review_status?:string;editorial_report?:EditorialReport|null;reviewed_at?:string|null;revision_count?:number;id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number;primary_keyword:string|null;supporting_keywords:string[];search_intent:string|null;seo_rationale:string|null;seo_source:string};
 type QuerySignal={query:string;clicks:number;impressions:number;period_start:string;period_end:string};
 type QueuePost={id:number;title:string;slug:string;status:string;scheduled_publish_at:string;scheduled_approved_at:string};
 const box={background:"#fff",border:"1px solid #e2e8e1",borderRadius:16,padding:"clamp(18px,4vw,30px)"} as const;
@@ -104,6 +105,15 @@ export default function SchedulePage(){
     <strong>{j.post_title||j.topic}</strong>
     <p style={{fontSize:13,margin:"6px 0"}}>Draft due: {format(j.draft_due_at)} · Status: <strong>{j.state}</strong>{j.attempts>0?" · Attempts: "+j.attempts:""}</p>
     {j.primary_keyword&&<p style={{fontSize:13,margin:"5px 0"}}><strong>SEO keyword:</strong> {j.primary_keyword} · <strong>Intent:</strong> {j.search_intent||"informational"}<br/><strong>Related:</strong> {(j.supporting_keywords||[]).join(", ")}<br/><span style={{fontSize:12,color:"#69796f"}}>{j.seo_source==="editorial_hypothesis"?"Editorial keyword hypothesis; no measured volume":j.seo_source==="search_console_and_editorial"?"Informed by Search Console signals and editorial research":"Editor-selected"} · {j.seo_rationale||""}</span></p>}
+    {j.editorial_report&&<details style={{margin:"12px 0",padding:"12px 14px",border:"1px solid #d6e1d9",borderRadius:9,background:"#f8faf7"}}>
+     <summary style={{cursor:"pointer",fontWeight:700}}>Editorial v4: {j.review_status==="review_ready"?"Review-ready":"Needs attention"} · indicative score {j.editorial_report.overall}/100</summary>
+     <p style={{fontSize:12,lineHeight:1.6}}>This is an automated editorial assessment, not a verified theological grade. Every Scripture reference and interpretation still needs human review.</p>
+     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      {Object.entries(j.editorial_report.scores||{}).map(([name,score])=><span key={name} style={{background:"#e4eee7",fontSize:12,borderRadius:6,padding:"5px 8px"}}>{name.replace(/([A-Z])/g," $1")}: {score}</span>)}
+     </div>
+     <p style={{fontSize:13}}><strong>Scripture citations detected:</strong> {(j.editorial_report.scriptureReferences||[]).join(", ")||"None recognised"} · <strong>Verification:</strong> Required before publication</p>
+     {(j.editorial_report.issues||[]).length>0&&<div style={{fontSize:13}}><strong>Editorial observations:</strong><ul>{j.editorial_report.issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></div>}
+    </details>}
     {j.last_error&&<p style={{fontSize:12,color:"#913f31"}}>Last error: {j.last_error}</p>}
     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
      {j.post_id&&<Link href="/blog-admin" style={{color:"#235e42",fontSize:13,fontWeight:700,display:"inline-flex",alignItems:"center",gap:5}}><SquarePen size={14}/> Review in editor</Link>}
