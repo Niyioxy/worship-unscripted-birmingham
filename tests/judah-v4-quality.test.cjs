@@ -10,7 +10,7 @@ function load(file){
  const js=ts.transpileModule(fs.readFileSync(full,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const mod={exports:{}};
  const fn=new Function("require","module","exports",js);
- fn((name)=>{if(name==="./blog-text")return load("lib/blog-text.ts");throw new Error("Unexpected import: "+name)},mod,mod.exports);
+ fn((name)=>{if(name==="./blog-text")return load("lib/blog-text.ts");if(name==="./judah-v4-quality")return load("lib/judah-v4-quality.ts");throw new Error("Unexpected import: "+name)},mod,mod.exports);
  return mod.exports;
 }
 const {inspectEditorialDraft}=load("lib/judah-v4-quality.ts");
@@ -62,4 +62,26 @@ test("Allow Jeremiah 29:11 with its original exilic context",()=>{
  const r=inspectEditorialDraft({...article,body:longBody+"\n\n"+body},"medium");
  assert.equal(r.status,"review_ready");
  assert.ok(!r.issues.some(x=>x.includes("exilic context")));
+});
+
+const {checkScriptureIntelligence}=load("lib/judah-scripture-intelligence.ts");
+test("Detects Psalm 42 attribution and proposes a correction",()=>{
+ const r=checkScriptureIntelligence("King David, especially in Psalm 42, expresses deep anguish.");
+ assert.equal(r.verdict,"needs_attention");
+ assert.ok(r.findings.some(f=>f.category==="attribution"&&f.suggestedCorrection.includes("sons of Korah")));
+});
+test("Detects chapters beyond the canon limit without claiming verse verification",()=>{
+ const r=checkScriptureIntelligence("John 25:1 and Romans 12:1 are cited here.");
+ assert.ok(r.findings.some(f=>f.category==="reference_range"&&f.message.includes("John 25:1")));
+ assert.ok(r.references.some(f=>f.text==="Romans 12:1"&&f.chapterWithinRange&&!f.verseTextVerified));
+});
+test("Contextualised Jeremiah passage is not rejected",()=>{
+ const r=checkScriptureIntelligence("Jeremiah 29:11 was addressed to Judah in Babylonian exile, not as a universal personal guarantee.");
+ assert.equal(r.verdict,"no_targeted_errors_detected");
+});
+test("Rechecking corrected wording clears specific attribution finding",()=>{
+ const before=checkScriptureIntelligence("King David wrote Psalm 42 while struggling.");
+ const after=checkScriptureIntelligence("Psalm 42 is attributed to the sons of Korah, and its writer describes anguish.");
+ assert.ok(before.findings.some(f=>f.category==="attribution"));
+ assert.ok(!after.findings.some(f=>f.category==="attribution"));
 });
