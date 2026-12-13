@@ -1,3 +1,4 @@
+import {stripBlogHashes} from "@/lib/blog-text";
 import {safeBlogCover,blogCoverAlt} from "@/lib/blog-cover";
 import type { NextRequest } from "next/server";
 import { blogBlocked,blogDb,blogReply,clean,validSlug } from "@/lib/blog-manager";
@@ -8,7 +9,7 @@ export async function GET(req:NextRequest){
  const blocked=blogBlocked(req);if(blocked)return blocked;
  try{
   const results=await blogDb().query("SELECT id,slug,title,excerpt,body,status,created_at,updated_at,published_at,cover_image_url,cover_image_alt,cover_photo_credit,cover_photo_source FROM public.wu_blog_posts ORDER BY updated_at DESC LIMIT 150");
-  return blogReply({ok:true,posts:results.rows});
+  return blogReply({ok:true,posts:results.rows.map(p=>({...p,body:stripBlogHashes(p.body)}))});
  }catch{return blogReply({error:"Blog posts are unavailable. Check database migration 008."},503)}
 }
 export async function POST(req:NextRequest){
@@ -18,7 +19,7 @@ export async function POST(req:NextRequest){
  if(!data||typeof data!=="object"||Array.isArray(data))return blogReply({error:"Invalid request"},400);
  const b=data as Record<string,unknown>;
  const action=clean(b.action,30);
- const title=clean(b.title,180),slug=clean(b.slug,120),excerpt=clean(b.excerpt,300),body=clean(b.body,40000);
+ const title=clean(b.title,180),slug=clean(b.slug,120),excerpt=clean(b.excerpt,300),body=stripBlogHashes(clean(b.body,40000));
  const coverImageUrl=safeBlogCover(b.cover_image_url),coverImageAlt=blogCoverAlt(b.cover_image_alt);
  if(b.cover_image_url && !coverImageUrl)return blogReply({error:"Choose a built-in cover or provide a valid HTTPS image URL"},400);
  if(coverImageUrl && coverImageAlt.length<8)return blogReply({error:"Describe the selected cover image for accessibility (at least 8 characters)"},400);
