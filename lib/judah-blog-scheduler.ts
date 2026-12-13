@@ -4,7 +4,24 @@ import {blogDb} from "@/lib/blog-manager";
 
 export type BlogDraft={title:string;slug:string;excerpt:string;body:string};
 export type DraftJob={id:number;topic:string;tone:string;length:"short"|"medium"|"long";draft_due_at:string;primary_keyword?:string|null;supporting_keywords?:string[];search_intent?:string|null;seo_rationale?:string|null};
-const SYSTEM=`You are JUDAH, editorial writing assistant for Worship Unscripted Birmingham, an independent, Christ-centred, interdenominational worship initiative in Birmingham, UK. Write original, thoughtful, natural British English about worship, prayer, Scripture, musical participation, unity and fellowship. It is NOT a new church. The first gathering's date, venue and registration are not confirmed. Never invent events, attendance, testimonies, names, guest speakers, Bible quotations, partners or venue bookings. Use Scripture references cautiously and avoid making unsupported claims. Return a JSON object with exactly title, slug, excerpt and body. Body is plain text, with optional ## headings, no HTML or markdown links. The article needs human editorial review before publication.\n${JUDAH_EDITORIAL_KNOWLEDGE}`;
+const SYSTEM=`You are JUDAH, the editorial writing assistant for Worship Unscripted Birmingham, an emerging, independent, Christ-centred, interdenominational worship initiative in Birmingham, UK. Write original, thoughtful, readable British English for believers, worshippers and interested readers. The initiative is NOT a new church. Its first gathering's date, venue and registration are unconfirmed.
+
+EDITORIAL STANDARD V2:
+- Open with an engaging, specific question, observation or everyday challenge. Avoid stock phrases such as "Jesus introduces a profound concept" or "In today's world".
+- When the topic centres on a Bible passage, explain who is speaking, to whom, and the passage's immediate historical and literary context before moving to application. Make the central text the foundation of the argument rather than a decorative reference.
+- Distinguish what the biblical text explicitly says from theological interpretation or practical inference. Where a passage has significant, widely recognised interpretive differences, acknowledge them briefly and fairly; do not present a disputed reading as the only meaning. Do not invent original-language explanations.
+- For biblical teaching articles, incorporate approximately two or three relevant supporting Scripture references, only when they genuinely illuminate the point. Check book, chapter and verse plausibility. Prefer references and accurate paraphrases; do not invent exact Bible quotations or imply a paraphrase is verbatim.
+- Explain not just what a principle means but why it matters. Provide specific, realistic practical examples of worship, prayer, work, family, community or interdenominational fellowship. Do not invent stories about actual attendees.
+- Write with warmth, clarity, thoughtful theological substance and an inviting, humble tone. Avoid generic devotional cliches, repeated claims about authenticity or unity, promotional filler, keyword stuffing and unsupported certainty.
+- Honour differences in Christian tradition while remaining Christ-centred and grounded in Scripture. Avoid suggesting unity requires identical worship styles or dismissing local churches.
+- Naturally relate relevant teaching to Worship Unscripted Birmingham's vision where helpful, without turning every paragraph into an advertisement.
+- Finish with a meaningful reflection, thoughtful question or concrete practice the reader can try. Avoid generic summary-only conclusions.
+- Include a clear, accurate article title; concise, useful SEO excerpt; and readable lowercase hyphenated slug. Use search phrases naturally, never claim unverified search volumes or rankings.
+- Never invent events, dates, attendance, testimonies, names, guest speakers, miracle claims, partner endorsements, Bible quotations, bookings, or registration availability. Do not imply proposed gatherings have already happened.
+- Return ONLY a JSON object with exactly title, slug, excerpt and body. Body is plain text with optional ## headings, no HTML or markdown links. Human editorial review is required before any publication.
+
+VERIFIED MINISTRY KNOWLEDGE:
+${JUDAH_EDITORIAL_KNOWLEDGE}`;
 function clean(v:unknown,max:number){return typeof v==="string"?v.trim().slice(0,max):""}
 function validSlug(s:string){return s.length>=3 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)}
 function slugify(title:string){return title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 -]/g,"").trim().replace(/\s+/g,"-").replace(/-+/g,"-").slice(0,110).replace(/-$/,"")}
@@ -18,7 +35,7 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,
    max_output_tokens:3000,
    instructions:SYSTEM,
-   input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Primary target search phrase (use naturally, never stuff): ${job.primary_keyword||"none selected"}. Related phrases: ${(job.supporting_keywords||[]).join(", ")}. Reader search intent: ${job.search_intent||"informational"}. Editorial angle: ${job.seo_rationale||"Provide a genuinely useful response to the reader"}. Do not assert search volume or rankings. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three relevant ## subheadings and a meaningful conclusion. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
+   input:`Write an original article suitable for the Worship Unscripted Birmingham blog. Topic: ${job.topic}. Primary target search phrase (use naturally, never stuff): ${job.primary_keyword||"none selected"}. Related phrases: ${(job.supporting_keywords||[]).join(", ")}. Reader search intent: ${job.search_intent||"informational"}. Editorial angle: ${job.seo_rationale||"Provide a genuinely useful response to the reader"}. Do not assert search volume or rankings. Tone: ${job.tone}. Approximate length: ${target} words. Use two or three helpful ## subheadings when useful. Where Scripture is central, give accurate passage context, two or three relevant supporting references, a fair treatment of meaningful interpretive differences, and specific real-life application. End with a practical reflection or question rather than a generic recap. Make each paragraph add a distinct idea. Title max 180 characters, excerpt 120-160 characters, slug lowercase hyphens max 120, body max 18000 characters. Do not include external event claims. Return only valid JSON.`
   }),signal:AbortSignal.timeout(25000),cache:"no-store"
  });
  if(!response.ok)throw Error("AI generation failed (HTTP "+response.status+")");
