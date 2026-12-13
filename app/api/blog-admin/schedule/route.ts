@@ -16,7 +16,7 @@ export async function GET(req:NextRequest){
  const blocked=blogBlocked(req);if(blocked)return blocked;
  try{
   const db=blogDb();
-  const rows=await db.query(`SELECT s.id,s.topic,s.tone,s.length,s.draft_due_at,s.state,s.post_id,s.attempts,s.last_error,s.primary_keyword,s.supporting_keywords,s.search_intent,s.seo_rationale,s.seo_source,
+  const rows=await db.query(`SELECT s.id,s.topic,s.tone,s.length,s.draft_due_at,s.state,s.post_id,s.attempts,s.last_error,s.review_status,s.editorial_report,s.reviewed_at,s.revision_count,s.primary_keyword,s.supporting_keywords,s.search_intent,s.seo_rationale,s.seo_source,
     p.title AS post_title,p.slug AS post_slug
     FROM public.wu_blog_schedule s LEFT JOIN public.wu_blog_posts p ON p.id=s.post_id
     ORDER BY s.draft_due_at DESC LIMIT 100`);
@@ -27,7 +27,7 @@ export async function GET(req:NextRequest){
     automationConfigured:process.env.JUDAH_BLOG_AUTOMATION_ENABLED==="true"&&Boolean(process.env.CRON_SECRET)&&Boolean(process.env.BLOG_OPENAI_API_KEY),
     autoplanEnabled:process.env.JUDAH_BLOG_AUTOPLAN_ENABLED==="true",
     searchConsoleConnected:process.env.JUDAH_GSC_SYNC_ENABLED==="true"&&searchConsoleConfigured()});
- }catch{return blogReply({error:"JUDAH calendar not ready. Run migration 013 in the selected Neon branch."},503)}
+ }catch{return blogReply({error:"JUDAH calendar unavailable. Ensure migrations 013–016 are applied in the selected Preview Neon database."},503)}
 }
 export async function POST(req:NextRequest){
  const blocked=blogBlocked(req,true);if(blocked)return blocked;
