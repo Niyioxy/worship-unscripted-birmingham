@@ -3,9 +3,10 @@ import {stripBlogHashes,isBlogHeading} from "@/lib/blog-text";
 import {BLOG_COVER_OPTIONS,DEFAULT_BLOG_COVER,DEFAULT_BLOG_COVER_ALT} from "@/lib/blog-cover";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
-import {ArrowLeft,BookOpenText,Check,ExternalLink,Eye,FilePlus2,LockKeyhole,LogOut,Save,Send,Undo2,Sparkles} from "lucide-react";
+import {ArrowLeft,BookOpenText,Check,ExternalLink,Eye,FilePlus2,LockKeyhole,LogOut,Save,Send,Undo2,Sparkles,ShieldCheck} from "lucide-react";
 
 type AiArticle={title:string;slug:string;excerpt:string;body:string};
+type ScriptureResult={verdict:"needs_attention"|"no_targeted_errors_detected";critical:string[];advisory:string[];scope:string;checkedAt:string};
 type PexelsPhoto={id:number;preview:string;image:string;alt:string;photographer:string;source:string};
 type Post={id:number;cover_photo_credit:string;cover_photo_source:string|null;slug:string;title:string;excerpt:string;body:string;cover_image_url:string|null;cover_image_alt:string;status:"draft"|"published"|"archived";updated_at:string};
 const control={width:"100%",padding:"12px 14px",border:"1px solid #bccac2",borderRadius:10,font:"inherit",boxSizing:"border-box" as const};
@@ -45,6 +46,17 @@ export default function BlogManager(){
  }
 
  const [preview,setPreview]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
+ const [scriptureChecking,setScriptureChecking]=useState(false);
+ const [scriptureResult,setScriptureResult]=useState<{body:string;result:ScriptureResult}|null>(null);
+ async function checkScripture(){
+  setScriptureChecking(true);setScriptureResult(null);setError("");
+  try{
+   const r=await request("/api/blog-admin/scripture-check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body})});
+   setScriptureResult({body,result:r as unknown as ScriptureResult});
+  }catch(e){setError(e instanceof Error?e.message:"Biblical accuracy check unavailable")}
+  finally{setScriptureChecking(false)}
+ }
+
  const [aiTopic,setAiTopic]=useState(""),[aiTone,setAiTone]=useState("Warm and reflective"),[aiLength,setAiLength]=useState("medium"),[aiBusy,setAiBusy]=useState(false);
  const [aiSuggestion,setAiSuggestion]=useState<AiArticle|null>(null),[aiConfigured,setAiConfigured]=useState<boolean|null>(null);
  async function checkAI(){
@@ -209,6 +221,18 @@ export default function BlogManager(){
      <textarea id="blog-excerpt" rows={2} maxLength={300} disabled={isPublished||current?.status==="archived"} style={control} value={excerpt} onChange={e=>setExcerpt(e.target.value)}/>
      <label htmlFor="blog-body" style={label}>Article body</label>
      <textarea id="blog-body" rows={15} maxLength={40000} disabled={isPublished||current?.status==="archived"} style={control} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write paragraphs separated by blank lines. Put section headings on their own lines, without hash symbols."/>
+     <div style={{margin:"15px 0 12px",padding:16,border:"1px solid #d1ded5",background:"#f6faf7",borderRadius:12}}>
+      <h3 style={{margin:"0 0 8px",fontSize:18}}>Biblical accuracy review</h3>
+      <p style={{fontSize:13,lineHeight:1.6}}>Check the text currently in the editor, including unsaved changes. This check does not rewrite, save or publish anything.</p>
+      <button type="button" style={{...button,display:"inline-flex",alignItems:"center",gap:8}} disabled={scriptureChecking||body.trim().length<20} onClick={()=>void checkScripture()}><ShieldCheck size={17}/>{scriptureChecking?"Checking…":"Check Biblical Accuracy"}</button>
+      {scriptureResult&&scriptureResult.body!==body&&<p role="status" style={{color:"#795123",fontSize:13}}>The article has changed since the last check. Run the check again for current results.</p>}
+      {scriptureResult&&scriptureResult.body===body&&<div role="status" style={{marginTop:14,fontSize:13,lineHeight:1.65}}>
+       <strong>{scriptureResult.result.critical.length?"Issues needing correction":"No targeted errors detected"}</strong>
+       {scriptureResult.result.critical.length>0&&<ul>{scriptureResult.result.critical.map((issue,i)=><li key={i}>{issue}</li>)}</ul>}
+       {scriptureResult.result.advisory.length>0&&<><p><strong>Additional cautions</strong></p><ul>{scriptureResult.result.advisory.map((issue,i)=><li key={i}>{issue}</li>)}</ul></>}
+       <p style={{color:"#596b60"}}>{scriptureResult.result.scope}</p>
+      </div>}
+     </div>
      <p style={{fontSize:12,color:"#4d6258"}}>Plain text with standalone section headings. No hashtags, HTML or scripts. Links can be added as full HTTPS addresses.</p>
      <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"20px 0"}}>
       <button type="button" onClick={()=>setPreview(!preview)} style={{...button,background:"#647a6d"}}><Eye size={15} style={{display:"inline",verticalAlign:"middle"}}/> {preview?"Hide preview":"Preview"}</button>
