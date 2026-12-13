@@ -1,9 +1,10 @@
+import {stripBlogHashes} from "@/lib/blog-text";
 import type { NextRequest } from "next/server";
 import {blogBlocked,blogReply,blogDb,blogFingerprint,clean} from "@/lib/blog-manager";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
-const SYSTEM=`You are the human editor's writing assistant for Worship Unscripted Birmingham, an emerging, independent, Christ-centred interdenominational worship initiative in Birmingham, UK. Help write thoughtful, original, warm, natural British-English articles. Convey worship, prayer, Scripture, unity, fellowship, music and service. Do not fabricate dates, guests, venue bookings, participant testimonials, attendance counts, Bible quotations, partners or confirmed programmes. The first studio gathering is still provisional. It is not a new church. Do not promise registration. If discussing biblical passages, reference carefully and avoid invented word-for-word quotes. Write the article body in plain text with optional headings starting '## '. No HTML or markdown links. When an output format is specified in additional instructions, follow that format. Human editorial review required.`;
+const SYSTEM=`You are the human editor's writing assistant for Worship Unscripted Birmingham, an emerging, independent, Christ-centred interdenominational worship initiative in Birmingham, UK. Help write thoughtful, original, warm, natural British-English articles. Convey worship, prayer, Scripture, unity, fellowship, music and service. Do not fabricate dates, guests, venue bookings, participant testimonials, attendance counts, Bible quotations, partners or confirmed programmes. The first studio gathering is still provisional. It is not a new church. Do not promise registration. If discussing biblical passages, reference carefully and avoid invented word-for-word quotes. Write the article body in plain text with standalone headings separated by blank lines. Do not include # symbols, hashtags or Markdown heading markers. No HTML or markdown links. When an output format is specified in additional instructions, follow that format. Human editorial review required.`;
 export async function GET(req:NextRequest){
  const blocked=blogBlocked(req);if(blocked)return blocked;
  return blogReply({configured:Boolean(process.env.BLOG_OPENAI_API_KEY),model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini"});
@@ -38,7 +39,7 @@ export async function POST(req:NextRequest){
  title: useful, clear, accurate article title (max 180 characters).
  slug: lowercase hyphenated URL phrase from title, max 120 characters, only a-z, 0-9 and hyphens.
  excerpt: a compelling, faithful 120-160 character summary suitable for SEO and blog listings (max 300 characters).
- body: the complete article, plain text with optional ## headings. No HTML or markdown links.
+ body: the complete article, plain text with standalone headings and no # symbols or hashtags. No HTML or markdown links.
  Keep any existing article facts; avoid invented claims or events. No JSON markdown code fences.
  Existing title if applicable: ${currentTitle}
  Existing description if applicable: ${currentExcerpt}.`;
@@ -77,6 +78,6 @@ export async function POST(req:NextRequest){
   const slug=clean(parsed.slug,120);
   if(bodyText.length<50||!articleTitle||!excerpt||!slug||!(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)))
     return blogReply({error:"The AI response was missing a valid title, URL, description or article. Try again."},502);
-  return blogReply({ok:true,article:{title:articleTitle,slug,excerpt,body:bodyText},model});
+  return blogReply({ok:true,article:{title:articleTitle,slug,excerpt,body:stripBlogHashes(bodyText)},model});
  }catch{return blogReply({error:"The AI request timed out or the provider is unavailable. Try again."},503)}
 }
