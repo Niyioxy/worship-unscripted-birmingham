@@ -198,6 +198,11 @@ export async function runJudahBlogSchedule(oidcToken:string){
      AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
      AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
    RETURNING id`);
+ // v4 requires migration 016 for report persistence. Do not claim a job until ready.
+ // Existing explicitly approved publications above continue to operate normally.
+ const schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('editorial_report','review_status','reviewed_at','revision_count')");
+ if(Number(schema.rows[0]?.n)!==4)return {planned,drafted:0,failed:0,published:published.rowCount||0,
+  planningError:"JUDAH v4 writing paused: run migration 016 in the Preview Neon database.",searchConsoleRows,searchConsoleError};
  // Claim one due writing job per invocation; stale leases can be retried once.
  const claim=await db.query(`UPDATE public.wu_blog_schedule SET state='processing',attempts=attempts+1,started_at=now(),updated_at=now(),last_error=NULL
    WHERE id IN (SELECT id FROM public.wu_blog_schedule
