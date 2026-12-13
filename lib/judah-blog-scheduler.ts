@@ -86,6 +86,30 @@ export async function reviewScheduledBlogDraft(job:DraftJob,article:BlogDraft):P
   throw Error("JUDAH editorial review returned an incomplete article");
  return {title,slug,excerpt,body:stripBlogHashes(body)};
 }
+// One bounded, targeted correction attempt only after a substantive editorial rejection.
+// Model/network failures do not trigger extra billable rewrite calls.
+async function reviseScheduledBlogDraft(job:DraftJob,article:BlogDraft,feedback:string):Promise<BlogDraft>{
+ const key=process.env.BLOG_OPENAI_API_KEY;
+ if(!key)throw Error("JUDAH revision API is not configured");
+ const response=await fetch("https://api.openai.com/v1/responses",{
+  method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
+  body:JSON.stringify({
+   model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:3200,
+   instructions:`You are JUDAH's Christian editorial reviser. Correct the specific faults identified by editorial review, without changing the requested topic. Keep Bible references accurate and contextual; do not invent quotations, events or testimonies. Preserve truthful, original, Christ-centred British English with practical application. Return only JSON with title,slug,excerpt,body. Body uses standalone headings, never hashtags, HTML or Markdown markers. The output remains an unpublished draft awaiting human approval.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
+   input:JSON.stringify({topic:job.topic,feedback:feedback.slice(0,450),article})
+  }),signal:AbortSignal.timeout(20000),cache:"no-store"
+ });
+ if(!response.ok)throw Error("JUDAH editorial rewrite failed (HTTP "+response.status+")");
+ const payload=await response.json() as {output?:Array<{content?:Array<{type?:string;text?:string}>}>};
+ const raw=(payload.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n").trim();
+ let data:Record<string,unknown>;
+ try{data=JSON.parse(raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""))}catch{throw Error("JUDAH editorial rewrite returned invalid JSON")}
+ const title=clean(data.title,180),excerpt=clean(data.excerpt,300),body=stripBlogHashes(clean(data.body,18000));
+ const proposed=clean(data.slug,120);
+ const slug=validSlug(proposed)?proposed:slugify(title);
+ if(!title||!excerpt||body.length<100||!validSlug(slug))throw Error("JUDAH editorial rewrite produced incomplete content");
+ return {title,slug,excerpt,body};
+}
 type ProposedTopic={topic:string;angle:string;primary_keyword:string;supporting_keywords:string[];search_intent:"informational"|"local"|"navigational";seo_rationale:string};
 const EDITORIAL_KEYWORD_THEMES = [
  {group:"Birmingham local discovery",candidates:["Christian worship Birmingham","worship nights Birmingham","Christian prayer gathering Birmingham","interdenominational worship Birmingham"],intent:"local",note:"Location-specific editorial hypotheses, not verified search volume"},
@@ -185,11 +209,23 @@ export async function runJudahBlogSchedule(oidcToken:string){
  for(const job of claim.rows as DraftJob[]){
   let generated:BlogDraft|null=null;
   let report:EditorialReport|null=null;
+  let revisionCount=0;
   try{
    generated=await generateScheduledBlogDraft(job);
-   const article=await reviewScheduledBlogDraft(job,generated);
-   report=inspectEditorialDraft(article,job.length);
-   if(report.status!=="review_ready")throw Error("JUDAH v4 quality checks require revision: "+report.issues.join("; ").slice(0,100));
+   let article:BlogDraft;
+   try{
+    article=await reviewScheduledBlogDraft(job,generated);
+    report=inspectEditorialDraft(article,job.length);
+    if(report.status!=="review_ready")throw Error("JUDAH v4 quality checks require revision: "+report.issues.join("; ").slice(0,100));
+   }catch(initialError){
+    const reason=initialError instanceof Error?initialError.message:"Editorial rejection";
+    if(!/editorial review rejected draft|v4 quality checks require revision/i.test(reason))throw initialError;
+    revisionCount=1;
+    generated=await reviseScheduledBlogDraft(job,generated,reason);
+    article=await reviewScheduledBlogDraft(job,generated);
+    report=inspectEditorialDraft(article,job.length,revisionCount);
+    if(report.status!=="review_ready")throw Error("JUDAH v4 final checks rejected revision: "+report.issues.join("; ").slice(0,100));
+   }
    // Idempotent: insert post in transaction with job row locked.
    const client=await db.connect();
    try{
@@ -199,15 +235,15 @@ export async function runJudahBlogSchedule(oidcToken:string){
     const slug=article.slug+"-"+job.id;
     const ins=await client.query(`INSERT INTO public.wu_blog_posts(slug,title,excerpt,body,status)
       VALUES($1,$2,$3,$4,'draft') RETURNING id`,[slug.slice(0,120),article.title,article.excerpt,article.body]);
-    await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status='review_ready',editorial_report=$3::jsonb,reviewed_at=now(),revision_count=0,updated_at=now(),last_error=NULL WHERE id=$1`,[job.id,ins.rows[0].id,JSON.stringify(report)]);
+    await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status='review_ready',editorial_report=$3::jsonb,reviewed_at=now(),revision_count=$4,updated_at=now(),last_error=NULL WHERE id=$1`,[job.id,ins.rows[0].id,JSON.stringify(report),revisionCount]);
     await client.query("COMMIT");drafted++;
    }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
   }catch(e){
    failed++;
    const message=e instanceof Error?e.message.slice(0,180):"Generation failed";
    const failureReport=report|| (generated?inspectEditorialDraft(generated,job.length):null);
-   if(failureReport){failureReport.status="needs_attention";failureReport.issues.push("Editorial processing failed: "+message)}
-   await db.query("UPDATE public.wu_blog_schedule SET state='failed',review_status='needs_attention',editorial_report=$3::jsonb,reviewed_at=now(),last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message,failureReport?JSON.stringify(failureReport):null]);
+   if(failureReport){failureReport.revisionCount=revisionCount;failureReport.status="needs_attention";failureReport.issues.push("Editorial processing failed: "+message)}
+   await db.query("UPDATE public.wu_blog_schedule SET state='failed',review_status='needs_attention',editorial_report=$3::jsonb,reviewed_at=now(),revision_count=$4,last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message,failureReport?JSON.stringify(failureReport):null,revisionCount]);
   }
  }
  return {planned,drafted,failed,published:published.rowCount||0,planningError,searchConsoleRows,searchConsoleError};
