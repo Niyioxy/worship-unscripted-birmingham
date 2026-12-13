@@ -3,7 +3,7 @@ export function stripBlogHashes(value:string):string {
  return value
   .replace(/^\s{0,3}#{1,6}[ \t]+/gm,"")
   .replace(/#([\p{L}\p{N}_]+)/gu,"$1")
-  .replace(/#{1,6}(?=\s|$)/gm,"")
+  .replace(/#/g,"")
   .replace(/\n{3,}/g,"\n\n");
 }
 /** Headings are stored as standalone paragraphs, not Markdown ## headings. */
