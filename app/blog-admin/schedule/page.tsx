@@ -19,6 +19,8 @@ export default function SchedulePage(){
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[configured,setConfigured]=useState(false);
  const [loaded,setLoaded]=useState(false),[autoplan,setAutoplan]=useState(false),[gscConnected,setGscConnected]=useState(false);
  const [gscBusy,setGscBusy]=useState(false),[gscMessage,setGscMessage]=useState("");
+ const [runMessage,setRunMessage]=useState("");
+ const [runError,setRunError]=useState(false);
  async function checkGoogle(action:"test"|"sync"){
   setGscBusy(true);setGscMessage("");
   try{
@@ -36,8 +38,21 @@ export default function SchedulePage(){
  useEffect(()=>{void refresh()},[]);
  async function action(data:Record<string,unknown>){
   setError("");setNotice("");setBusy(true);
-  try{await request("/api/blog-admin/schedule",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});setNotice("Schedule updated successfully.");await refresh()}
-  catch(e){setError(e instanceof Error?e.message:"Unable to update schedule")}finally{setBusy(false)}
+  if(data.action==="run"){setRunError(false);setRunMessage("JUDAH is checking SEO data and planning the next article topics…")}
+  try{
+   const result=await request("/api/blog-admin/schedule",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+   if(data.action==="run"){
+    const planned=Number(result.planned||0),drafted=Number(result.drafted||0),failed=Number(result.failed||0);
+    const details=[result.planningError?`Topic planning: ${String(result.planningError)}`:"",result.searchConsoleError?`Search Console: ${String(result.searchConsoleError)}`:""].filter(Boolean);
+    const message=`Run finished: ${planned} topic(s) planned, ${drafted} draft(s) written, ${failed} draft(s) failed.`;
+    setRunError(Boolean(result.planningError)||failed>0);
+    setRunMessage([message,...details,planned===0&&drafted===0&&!details.length?"No articles were due. Check the Tuesday/Friday schedule or previously planned topics.":""].filter(Boolean).join(" "));
+   }else setNotice("Schedule updated successfully.");
+   await refresh();
+  }catch(e){
+   const message=e instanceof Error?e.message:"Unable to update schedule";
+   if(data.action==="run"){setRunError(true);setRunMessage(`JUDAH run failed: ${message}`)}else setError(message);
+  }finally{setBusy(false)}
  }
  function plan(e:FormEvent){e.preventDefault();if(!topic.trim()||!dueAt)return;void action({action:"plan",topic,tone,length,dueAt:new Date(dueAt).toISOString()})}
  function approve(e:FormEvent){e.preventDefault();if(!selectedPost||!publishAt)return;void action({action:"approvePublish",id:Number(selectedPost),publishAt:new Date(publishAt).toISOString()})}
@@ -83,7 +98,8 @@ export default function SchedulePage(){
     <p style={{fontSize:12,lineHeight:1.7}}>Publication runs at the next daily cron after the approved time, not exactly at the minute entered.</p>
    </section>
   </div>
-  <section style={{...box,marginTop:20}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:24,margin:"0 0 8px"}}>Writing queue</h2><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>void refresh()} disabled={busy} style={{...btn,background:"#66786b"}}><RefreshCw size={15} style={{display:"inline",verticalAlign:"middle"}}/> Refresh</button><button type="button" onClick={()=>void action({action:"run"})} disabled={busy||!configured} style={btn}><PlayCircle size={15} style={{display:"inline",verticalAlign:"middle"}}/> Let JUDAH plan and write</button></div></div>
+  <section style={{...box,marginTop:20}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:24,margin:"0 0 8px"}}>Writing queue</h2><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>void refresh()} disabled={busy} style={{...btn,background:"#66786b"}}><RefreshCw size={15} style={{display:"inline",verticalAlign:"middle"}}/> Refresh</button><button type="button" onClick={()=>void action({action:"run"})} disabled={busy||!configured} style={btn}><PlayCircle size={15} style={{display:"inline",verticalAlign:"middle"}}/> {busy?" JUDAH is working…":" Let JUDAH plan and write"}</button></div></div>
+   {runMessage&&<p role={runError?"alert":"status"} aria-live="polite" style={{fontSize:14,lineHeight:1.7,padding:14,margin:"12px 0",borderRadius:9,background:runError?"#ffe5e2":"#e3f3e7",color:runError?"#9b2f27":"#19342c",whiteSpace:"pre-wrap"}}>{runMessage}</p>
    {!loaded?<p>Loading calendar…</p>:topics.length===0?<p>No scheduled articles yet. When automatic planning is enabled, JUDAH will propose topics using the knowledge base, without requiring you to enter ideas.</p>:topics.map(j=><div key={j.id} style={{padding:"15px 0",borderTop:"1px solid #e0e5dd"}}>
     <strong>{j.post_title||j.topic}</strong>
     <p style={{fontSize:13,margin:"6px 0"}}>Draft due: {format(j.draft_due_at)} · Status: <strong>{j.state}</strong>{j.attempts>0?" · Attempts: "+j.attempts:""}</p>
