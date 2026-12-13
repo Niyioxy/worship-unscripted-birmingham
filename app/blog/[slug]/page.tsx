@@ -1,3 +1,4 @@
+import {stripBlogHashes,isBlogHeading} from "@/lib/blog-text";
 import {DEFAULT_BLOG_COVER,DEFAULT_BLOG_COVER_ALT,safeBlogCover} from "@/lib/blog-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export default async function Article({params}:{params:Promise<{slug:string}>}){
    <article className="inner-section"><div className="wrap" style={{maxWidth:800}}>
     <figure style={{margin:"0 0 30px"}}><img src={safeBlogCover(p.cover_image_url)||DEFAULT_BLOG_COVER} alt={p.cover_image_alt||DEFAULT_BLOG_COVER_ALT} style={{display:"block",width:"100%",height:"auto",maxHeight:430,objectFit:"cover",borderRadius:16}}/><figcaption style={{fontSize:12,color:"#64736b",marginTop:9}}>{p.cover_photo_source&&p.cover_photo_credit?<a href={p.cover_photo_source} target="_blank" rel="noopener noreferrer" style={{color:"inherit",textDecoration:"underline"}}>{p.cover_photo_credit}</a>:"Worship Unscripted Birmingham"}</figcaption></figure>
     <p className="kicker">WORSHIP UNSCRIPTED BIRMINGHAM</p>
-    {p.body.split(/\n\s*\n/).filter(Boolean).map((paragraph,i)=>paragraph.startsWith("## ")?<h2 key={i} style={{fontSize:"clamp(24px,3vw,32px)",margin:"48px 0 20px"}}>{paragraph.slice(3)}</h2>:<p key={i} style={{...copy,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{paragraph}</p>)}
+    {stripBlogHashes(p.body).split(/\n\s*\n/).filter(Boolean).map((paragraph,i,parts)=>isBlogHeading(paragraph,parts[i+1])?<h2 key={i} style={{fontSize:"clamp(24px,3vw,32px)",margin:"48px 0 20px"}}>{paragraph}</h2>:<p key={i} style={{...copy,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{paragraph}</p>)}
     <p style={{marginTop:42,borderTop:"1px solid #d4d0c6",paddingTop:20}}><Link href="/blog" style={{color:"#345c4d",fontWeight:700}}>← All worship reflections</Link></p>
    </div></article>
  </InnerPage>;
