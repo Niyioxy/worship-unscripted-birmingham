@@ -1,5 +1,5 @@
-import {stripBlogHashes,isBlogHeading} from "@/lib/blog-text";
 "use client";
+import {stripBlogHashes,isBlogHeading} from "@/lib/blog-text";
 import {BLOG_COVER_OPTIONS,DEFAULT_BLOG_COVER,DEFAULT_BLOG_COVER_ALT} from "@/lib/blog-cover";
 import {useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
