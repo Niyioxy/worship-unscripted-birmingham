@@ -1,3 +1,4 @@
+import {inspectEditorialDraft, type EditorialReport} from "@/lib/judah-v4-quality";
 import {stripBlogHashes} from "@/lib/blog-text";
 import {syncJudahSearchQueries} from "@/lib/judah-search-console";
 import {JUDAH_EDITORIAL_KNOWLEDGE} from "@/lib/judah-editorial-knowledge";
@@ -83,7 +84,7 @@ export async function reviewScheduledBlogDraft(job:DraftJob,article:BlogDraft):P
  const minimum=job.length==="short"?170:job.length==="long"?500:280;
  if(!title||!validSlug(slug)||excerpt.length<90||excerpt.length>180||body.length<100||words<minimum)
   throw Error("JUDAH editorial review returned an incomplete article");
- return {title,slug,excerpt,body};
+ return {title,slug,excerpt,body:stripBlogHashes(body)};
 }
 type ProposedTopic={topic:string;angle:string;primary_keyword:string;supporting_keywords:string[];search_intent:"informational"|"local"|"navigational";seo_rationale:string};
 const EDITORIAL_KEYWORD_THEMES = [
@@ -173,7 +174,7 @@ export async function runJudahBlogSchedule(oidcToken:string){
      AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
      AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
    RETURNING id`);
- // Claim at most two due writing jobs; retry a stale lease once if earlier invocation crashed.
+ // Claim one due writing job per invocation; stale leases can be retried once.
  const claim=await db.query(`UPDATE public.wu_blog_schedule SET state='processing',attempts=attempts+1,started_at=now(),updated_at=now(),last_error=NULL
    WHERE id IN (SELECT id FROM public.wu_blog_schedule
      WHERE (state='planned' AND draft_due_at<=now()) OR
@@ -182,9 +183,13 @@ export async function runJudahBlogSchedule(oidcToken:string){
    RETURNING id,topic,tone,length,draft_due_at,primary_keyword,supporting_keywords,search_intent,seo_rationale`);
  let drafted=0,failed=0;
  for(const job of claim.rows as DraftJob[]){
+  let generated:BlogDraft|null=null;
+  let report:EditorialReport|null=null;
   try{
-   const generated=await generateScheduledBlogDraft(job);
+   generated=await generateScheduledBlogDraft(job);
    const article=await reviewScheduledBlogDraft(job,generated);
+   report=inspectEditorialDraft(article,job.length);
+   if(report.status!=="review_ready")throw Error("JUDAH v4 quality checks require revision: "+report.issues.join("; ").slice(0,100));
    // Idempotent: insert post in transaction with job row locked.
    const client=await db.connect();
    try{
@@ -194,13 +199,15 @@ export async function runJudahBlogSchedule(oidcToken:string){
     const slug=article.slug+"-"+job.id;
     const ins=await client.query(`INSERT INTO public.wu_blog_posts(slug,title,excerpt,body,status)
       VALUES($1,$2,$3,$4,'draft') RETURNING id`,[slug.slice(0,120),article.title,article.excerpt,article.body]);
-    await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,updated_at=now(),last_error=NULL WHERE id=$1`,[job.id,ins.rows[0].id]);
+    await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status='review_ready',editorial_report=$3::jsonb,reviewed_at=now(),revision_count=0,updated_at=now(),last_error=NULL WHERE id=$1`,[job.id,ins.rows[0].id,JSON.stringify(report)]);
     await client.query("COMMIT");drafted++;
    }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
   }catch(e){
    failed++;
    const message=e instanceof Error?e.message.slice(0,180):"Generation failed";
-   await db.query("UPDATE public.wu_blog_schedule SET state='failed',last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message]);
+   const failureReport=report|| (generated?inspectEditorialDraft(generated,job.length):null);
+   if(failureReport){failureReport.status="needs_attention";failureReport.issues.push("Editorial processing failed: "+message)}
+   await db.query("UPDATE public.wu_blog_schedule SET state='failed',review_status='needs_attention',editorial_report=$3::jsonb,reviewed_at=now(),last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message,failureReport?JSON.stringify(failureReport):null]);
   }
  }
  return {planned,drafted,failed,published:published.rowCount||0,planningError,searchConsoleRows,searchConsoleError};
