@@ -49,6 +49,41 @@ export async function generateScheduledBlogDraft(job:DraftJob):Promise<BlogDraft
  if(!title||!excerpt||body.length<100||!validSlug(slug))throw Error("AI article is missing required fields");
  return {title,slug,excerpt,body};
 }
+// Separate editorial pass for autonomous drafts. No publishing occurs in this function.
+export async function reviewScheduledBlogDraft(job:DraftJob,article:BlogDraft):Promise<BlogDraft>{
+ const key=process.env.BLOG_OPENAI_API_KEY;
+ if(!key)throw Error("JUDAH editorial review is not configured");
+ const response=await fetch("https://api.openai.com/v1/responses",{
+  method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
+  body:JSON.stringify({
+   model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:3600,
+   instructions:`You are a careful, independent Christian editorial reviewer for Worship Unscripted Birmingham. Assess and improve the supplied draft before it reaches a human editor. Check: (1) a clear article thesis and whether the title's question is answered; (2) Scripture context, reference accuracy and responsible distinction between biblical text, interpretation and application; (3) Christ-centred theological clarity without claiming contested views as certain; (4) specific, realistic Christian-life applications; (5) fresh, natural British English without repeated filler or a redundant closing summary; (6) the ministry's actual, provisional status without invented events, testimonies, venues, speakers, results or quotations; (7) natural SEO language and accurate excerpt. Do not assert you have independently verified biblical quotations or facts with external sources. Improve the text directly where necessary. You MUST NOT approve content with serious factual, biblical or invented-ministry claims you cannot responsibly correct. Respond ONLY with valid JSON containing exactly these keys: approved (boolean), issues (array of short strings, up to 5), article (object with exactly title, slug, excerpt, body). If approved is false, issues must explain why. No HTML, markdown links or fabricated quotations. Keep the article similar in intended topic and approximate length. Human editorial review is still mandatory.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
+   input:JSON.stringify({topic:job.topic,length:job.length,primary_keyword:job.primary_keyword||"",article})
+  }),signal:AbortSignal.timeout(30000),cache:"no-store"
+ });
+ if(!response.ok)throw Error("JUDAH editorial review failed (HTTP "+response.status+")");
+ const p=await response.json() as {output?:Array<{content?:Array<{type?:string;text?:string}>}>};
+ const value=(p.output||[]).flatMap(x=>x.content||[]).filter(x=>x.type==="output_text").map(x=>x.text||"").join("\n").trim();
+ let parsed:unknown;
+ try{parsed=JSON.parse(value.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""))}catch{throw Error("JUDAH editorial review returned invalid JSON")}
+ if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw Error("JUDAH editorial review returned an invalid decision");
+ const verdict=parsed as Record<string,unknown>;
+ if(verdict.approved!==true){
+  const issues=Array.isArray(verdict.issues)?verdict.issues.filter((x):x is string=>typeof x==="string").slice(0,2).join("; "):"";
+  throw Error("JUDAH editorial review rejected draft"+(issues?": "+issues.slice(0,110):""));
+ }
+ const reviewed=verdict.article;
+ if(!reviewed||typeof reviewed!=="object"||Array.isArray(reviewed))throw Error("JUDAH editorial review returned no article");
+ const raw=reviewed as Record<string,unknown>;
+ const title=clean(raw.title,180),excerpt=clean(raw.excerpt,300),body=clean(raw.body,18000);
+ const proposal=clean(raw.slug,120);
+ const slug=validSlug(proposal)?proposal:slugify(title);
+ const words=body.split(/\s+/).filter(Boolean).length;
+ const minimum=job.length==="short"?170:job.length==="long"?500:280;
+ if(!title||!validSlug(slug)||excerpt.length<90||excerpt.length>180||body.length<100||words<minimum)
+  throw Error("JUDAH editorial review returned an incomplete article");
+ return {title,slug,excerpt,body};
+}
 type ProposedTopic={topic:string;angle:string;primary_keyword:string;supporting_keywords:string[];search_intent:"informational"|"local"|"navigational";seo_rationale:string};
 const EDITORIAL_KEYWORD_THEMES = [
  {group:"Birmingham local discovery",candidates:["Christian worship Birmingham","worship nights Birmingham","Christian prayer gathering Birmingham","interdenominational worship Birmingham"],intent:"local",note:"Location-specific editorial hypotheses, not verified search volume"},
@@ -147,7 +182,8 @@ export async function runJudahBlogSchedule(oidcToken:string){
  let drafted=0,failed=0;
  for(const job of claim.rows as DraftJob[]){
   try{
-   const article=await generateScheduledBlogDraft(job);
+   const generated=await generateScheduledBlogDraft(job);
+   const article=await reviewScheduledBlogDraft(job,generated);
    // Idempotent: insert post in transaction with job row locked.
    const client=await db.connect();
    try{
