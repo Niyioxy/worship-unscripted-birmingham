@@ -1,3 +1,4 @@
+import {stripBlogHashes,isBlogHeading} from "@/lib/blog-text";
 "use client";
 import {BLOG_COVER_OPTIONS,DEFAULT_BLOG_COVER,DEFAULT_BLOG_COVER_ALT} from "@/lib/blog-cover";
 import {useEffect,useState,type FormEvent} from "react";
@@ -207,8 +208,8 @@ export default function BlogManager(){
      <label htmlFor="blog-excerpt" style={label}>Short description (SEO and article list)</label>
      <textarea id="blog-excerpt" rows={2} maxLength={300} disabled={isPublished||current?.status==="archived"} style={control} value={excerpt} onChange={e=>setExcerpt(e.target.value)}/>
      <label htmlFor="blog-body" style={label}>Article body</label>
-     <textarea id="blog-body" rows={15} maxLength={40000} disabled={isPublished||current?.status==="archived"} style={control} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write paragraphs separated by a blank line. Begin a section heading with ## ..."/>
-     <p style={{fontSize:12,color:"#4d6258"}}>Plain text with simple headings starting with ##. No HTML or scripts. Links can be added as full HTTPS addresses.</p>
+     <textarea id="blog-body" rows={15} maxLength={40000} disabled={isPublished||current?.status==="archived"} style={control} value={body} onChange={e=>setBody(e.target.value)} placeholder="Write paragraphs separated by blank lines. Put section headings on their own lines, without hash symbols."/>
+     <p style={{fontSize:12,color:"#4d6258"}}>Plain text with standalone section headings. No hashtags, HTML or scripts. Links can be added as full HTTPS addresses.</p>
      <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"20px 0"}}>
       <button type="button" onClick={()=>setPreview(!preview)} style={{...button,background:"#647a6d"}}><Eye size={15} style={{display:"inline",verticalAlign:"middle"}}/> {preview?"Hide preview":"Preview"}</button>
       {!isPublished&&current?.status!=="archived"&&<button disabled={busy||!title||body.length<50||!slug} onClick={()=>void write(selected?"save":"create")} style={button}><Save size={15} style={{display:"inline",verticalAlign:"middle"}}/> {selected?"Save changes":"Save draft"}</button>}
@@ -219,7 +220,7 @@ export default function BlogManager(){
      </div>
      {preview&&<div style={{background:"#fbfaf6",border:"1px solid #e1dccd",borderRadius:12,padding:25}}>
       <p style={{fontSize:11,letterSpacing:2}}>PREVIEW ONLY</p><h1>{title||"Untitled"}</h1><p style={{color:"#607268"}}>{excerpt}</p>
-      {body.split(/\n\s*\n/).filter(Boolean).map((p,i)=>p.startsWith("## ")?<h2 key={i}>{p.slice(3)}</h2>:<p key={i} style={{whiteSpace:"pre-wrap",lineHeight:1.9,overflowWrap:"anywhere"}}>{p}</p>)}
+      {stripBlogHashes(body).split(/\n\s*\n/).filter(Boolean).map((p,i,parts)=>isBlogHeading(p,parts[i+1])?<h2 key={i}>{p}</h2>:<p key={i} style={{whiteSpace:"pre-wrap",lineHeight:1.9,overflowWrap:"anywhere"}}>{p}</p>)}
      </div>}
     </section>
    </div>}
