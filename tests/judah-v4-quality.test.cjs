@@ -1,0 +1,40 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const ts=require("typescript");
+const Module=require("node:module");
+const path=require("node:path");
+const root=path.resolve(__dirname,"..");
+function load(file){
+ const full=path.join(root,file);
+ const js=ts.transpileModule(fs.readFileSync(full,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const mod={exports:{}};
+ const fn=new Function("require","module","exports",js);
+ fn((name)=>{if(name==="./blog-text")return load("lib/blog-text.ts");throw new Error("Unexpected import: "+name)},mod,mod.exports);
+ return mod.exports;
+}
+const {inspectEditorialDraft}=load("lib/judah-v4-quality.ts");
+const {stripBlogHashes}=load("lib/blog-text.ts");
+const longBody="Prayer is a daily response to God's grace. We can practise attentiveness in our working lives, help our neighbours, and grow through Scripture and honest fellowship. Romans 12:1 reminds believers to offer their bodies in worship. John 4:23-24 invites a deeper engagement with the Father through spirit and truth. ".repeat(15)+"What step will you take today?";
+const article={title:"A Life of Worship",slug:"a-life-of-worship",excerpt:"Learn how prayer, daily faithfulness and community help Christians cultivate meaningful worship beyond Sunday gatherings.",body:longBody};
+test("Scripture references are detected but never called verified",()=>{
+ const r=inspectEditorialDraft(article,"medium");
+ assert.equal(r.status,"review_ready");
+ assert.equal(r.scriptureCheck,"human_verification_required");
+ assert.ok(r.scriptureReferences.some(x=>x.includes("Romans 12:1")));
+ assert.ok(r.scriptureReferences.some(x=>x.includes("John 4:23")));
+});
+test("Short, thin content is sent for revision",()=>{
+ const r=inspectEditorialDraft({...article,body:"Prayer matters. Romans 12:1."},"medium");
+ assert.equal(r.status,"needs_attention");
+ assert.ok(r.issues.some(x=>x.includes("shorter")));
+});
+test("Repeating lengthy paragraphs is detected",()=>{
+ const paragraph="Christians worship through prayer, service and Scripture while treating neighbours with care and seeking to honour God in the ordinary responsibilities of life.";
+ const r=inspectEditorialDraft({...article,body:paragraph+"\n\n"+paragraph+"\n\n"+longBody},"medium");
+ assert.equal(r.status,"needs_attention");
+ assert.ok(r.issues.some(x=>x.includes("Duplicate")));
+});
+test("Hash symbols are removed without deleting the heading text",()=>{
+ assert.equal(stripBlogHashes("## Worship in Everyday Life\n\n#Prayer and #Worship"),"Worship in Everyday Life\n\nPrayer and Worship");
+});
