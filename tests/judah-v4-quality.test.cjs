@@ -85,3 +85,19 @@ test("Rechecking corrected wording clears specific attribution finding",()=>{
  assert.ok(before.findings.some(f=>f.category==="attribution"));
  assert.ok(!after.findings.some(f=>f.category==="attribution"));
 });
+
+test("Manual JUDAH runs cannot publish, while authenticated cron can",()=>{
+ const scheduler=fs.readFileSync(path.join(root,"lib/judah-blog-scheduler.ts"),"utf8");
+ const admin=fs.readFileSync(path.join(root,"app/api/blog-admin/schedule/route.ts"),"utf8");
+ const cron=fs.readFileSync(path.join(root,"app/api/cron/judah-blog/route.ts"),"utf8");
+ assert.match(scheduler,/runJudahBlogSchedule\(oidcToken:string,allowPublishing=false\)/);
+ assert.match(scheduler,/allowPublishing\?await db\.query/);
+ assert.match(admin,/runJudahBlogSchedule\(getVercelIdentityToken\(req\.headers\)\)/);
+ assert.match(cron,/runJudahBlogSchedule\(getVercelIdentityToken\(req\.headers\),true\)/);
+});
+test("Saving a draft invalidates any previously approved scheduled publication",()=>{
+ const route=fs.readFileSync(path.join(root,"app/api/blog-admin/posts/route.ts"),"utf8");
+ const save=route.slice(route.indexOf('if(action==="save")'),route.indexOf('if(action==="publish")'));
+ assert.match(save,/scheduled_publish_at=NULL,scheduled_approved_at=NULL/);
+ assert.match(save,/WHERE id=\$1 AND status='draft'/);
+});
