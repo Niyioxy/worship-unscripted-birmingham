@@ -19,5 +19,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: TypeScript check
         run: npx tsc --noEmit
-      - name: JUDAH v4 editorial tests
-        run: npm run test:judah-v4
+      - name: JUDAH v4 and v5 editorial tests
+        run: npm run test:judah-v4 && npm run test:judah-v5
