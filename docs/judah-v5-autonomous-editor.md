@@ -20,7 +20,7 @@ The new `JUDAH_V5_AUTO_PUBLISH_ENABLED` variable is **unset/false by default**. 
 5. A separate conservative AI audit evaluates the article against the sourced verses, theology/context, factual claims, originality and SEO. Every required Boolean check must be true and the issues array empty, or the article is **held**. AI interpretation is not infallible; retrieved verses do not constitute independent historical or doctrinal fact checking.
 6. If the first v5 audit fails and the v4 revision allowance is unused, JUDAH makes one bounded correction and repeats editorial and v5 checks.
 7. The final immutable audit includes a SHA-256 fingerprint of the **stored** title, slug, excerpt and article body. Eligible and held decisions are persisted with the writing job. Uncertain/failed content stays an unpublished draft.
-8. If, in a future separately authorised release, both switches are enabled, the cron may publish up to two eligible articles per run only after a **24-hour holding period**, and only if the stored content still exactly matches the approved fingerprint. A row lock and transactional status update prevent duplicate release.
+8. If, in a future separately authorised release, both switches are enabled, the cron may publish up to two eligible articles per run only after a **24-hour holding period**, and only if the stored content still exactly matches the approved fingerprint and the independent audit is less than 14 days old. A row lock and transactional status update prevent duplicate release.
 
 ## One-time setup
 
