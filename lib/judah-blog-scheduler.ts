@@ -193,19 +193,19 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
  try{const gsc=await syncJudahSearchQueries(oidcToken);searchConsoleRows=gsc.rows}
  catch(e){searchConsoleError=e instanceof Error?e.message.slice(0,130):"Search Console sync unavailable"}
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
+ let v5Published=0;
+ // Fail closed when migration 017 isn't installed. A flagged draft alone never authorises release.
+ const v5Schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('auto_publish_eligible','auto_publish_audit','auto_publish_eligible_at','auto_publish_content_hash')");
+ const v5Ready=Number(v5Schema.rows[0]?.n)===4;
  // Keep the legacy human-approved scheduler, but never run it without explicit approval.
  // v5 autonomous publication also requires a SECOND explicit flag and a fresh audit matching exact content.
- const humanPublished=allowPublishing&&autonomyEnabled()
+ const humanPublished=allowPublishing&&autonomyEnabled()&&v5Ready
   ?await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
    WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
      AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
      AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
    RETURNING id`):{rowCount:0};
- let v5Published=0;
- // Fail closed when migration 017 isn't installed. A flagged draft alone never authorises release.
- const v5Schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('auto_publish_eligible','auto_publish_audit','auto_publish_eligible_at','auto_publish_content_hash')");
- const v5Ready=Number(v5Schema.rows[0]?.n)===4;
  if(allowPublishing&&autonomyEnabled()&&v5Ready){
   const queued=await db.query(`SELECT s.id AS job_id,s.post_id,s.auto_publish_audit,p.title,p.slug,p.excerpt,p.body
      FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
