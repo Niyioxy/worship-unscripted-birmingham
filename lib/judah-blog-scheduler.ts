@@ -186,19 +186,19 @@ async function planUpcomingTopics(){
  }
  return added;
 }
-export async function runJudahBlogSchedule(oidcToken:string){
+export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=false){
  const db=blogDb();
  let planned=0,planningError:string|null=null,searchConsoleError:string|null=null,searchConsoleRows=0;
  try{const gsc=await syncJudahSearchQueries(oidcToken);searchConsoleRows=gsc.rows}
  catch(e){searchConsoleError=e instanceof Error?e.message.slice(0,130):"Search Console sync unavailable"}
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
  // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
- const published=await db.query(`UPDATE public.wu_blog_posts SET
+ const published=allowPublishing?await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
    WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
      AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
      AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
-   RETURNING id`);
+   RETURNING id`):{rowCount:0};
  // v4 requires migration 016 for report persistence. Do not claim a job until ready.
  // Existing explicitly approved publications above continue to operate normally.
  const schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('editorial_report','review_status','reviewed_at','revision_count')");
