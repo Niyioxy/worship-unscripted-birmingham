@@ -13,6 +13,6 @@ export async function GET(req:NextRequest){
  const expected="Bearer "+process.env.CRON_SECRET;
  if(auth.length!==expected.length||!timingSafeEqual(Buffer.from(auth),Buffer.from(expected)))
   return blogReply({error:"Unauthorised"},401);
- try{return blogReply({ok:true,...await runJudahBlogSchedule(getVercelIdentityToken(req.headers))})}
+ try{return blogReply({ok:true,...await runJudahBlogSchedule(getVercelIdentityToken(req.headers),true)})}
  catch{return blogReply({error:"Scheduling run failed; check server logs"},503)}
 }
