@@ -6,6 +6,7 @@ import {CalendarClock,ArrowLeft,RefreshCw,PlayCircle,Send,SquarePen} from "lucid
 type EditorialReport={version:string;status:string;overall:number;scores:Record<string,number>;issues:string[];scriptureReferences:string[];scriptureCheck:string;revisionCount:number;reviewedAt:string};
 type Job={review_status?:string;editorial_report?:EditorialReport|null;reviewed_at?:string|null;revision_count?:number;id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number;primary_keyword:string|null;supporting_keywords:string[];search_intent:string|null;seo_rationale:string|null;seo_source:string};
 type QuerySignal={query:string;clicks:number;impressions:number;period_start:string;period_end:string};
+type Preflight={environment:string;mode:string;draftOnlyReady:boolean;checks:Record<string,boolean>;database:{connected:boolean;v4MigrationReady:boolean;pendingApprovedPosts:number;overdueApprovedPosts:number;plannedJobs:number;failedJobs:number};databaseError:string|null;blockers:string[];checkedAt:string;note:string};
 type QueuePost={id:number;title:string;slug:string;status:string;scheduled_publish_at:string;scheduled_approved_at:string};
 const box={background:"#fff",border:"1px solid #e2e8e1",borderRadius:16,padding:"clamp(18px,4vw,30px)"} as const;
 const field={width:"100%",padding:"11px 13px",font:"inherit",boxSizing:"border-box" as const,border:"1px solid #b7c9bc",borderRadius:9};
@@ -22,6 +23,16 @@ export default function SchedulePage(){
  const [gscBusy,setGscBusy]=useState(false),[gscMessage,setGscMessage]=useState("");
  const [runMessage,setRunMessage]=useState("");
  const [runError,setRunError]=useState(false);
+ const [preflight,setPreflight]=useState<Preflight|null>(null);
+ const [preflightBusy,setPreflightBusy]=useState(false);
+ const [preflightError,setPreflightError]=useState("");
+ async function checkPreflight(){
+  setPreflightBusy(true);setPreflightError("");
+  try{const data=await request("/api/blog-admin/preflight");setPreflight(data as unknown as Preflight)}
+  catch(e){setPreflightError(e instanceof Error?e.message:"Unable to run preflight")}
+  finally{setPreflightBusy(false)}
+ }
+
  async function checkGoogle(action:"test"|"sync"){
   setGscBusy(true);setGscMessage("");
   try{
@@ -67,6 +78,20 @@ export default function SchedulePage(){
    <strong>{configured?"Daily automation configured":"Daily automation not enabled yet"}</strong>
    <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. Manual 'Let JUDAH plan and write' runs never publish posts. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} Scheduled publishing requires your separate approval. The daily cron activates only after the Production release and environment setup.</p>
   </div>
+  <section style={{...box,marginBottom:20}}>
+   <h2 style={{fontSize:22,marginTop:0}}>Production readiness preflight</h2>
+   <p style={{fontSize:13,lineHeight:1.7}}>Read-only checks for the environment serving this page. No credentials, article text or private database details are displayed. Run separately on Preview and Production after deployment.</p>
+   <button type="button" style={btn} disabled={preflightBusy} onClick={()=>void checkPreflight()}>{preflightBusy?"Checking…":"Run readiness preflight"}</button>
+   {preflightError&&<p role="alert" style={{color:"#993b26"}}>{preflightError}</p>}
+   {preflight&&<div role="status" style={{marginTop:14,fontSize:13,lineHeight:1.7}}>
+    <p><strong>Environment:</strong> {preflight.environment} · <strong>Publishing mode:</strong> {preflight.mode==="draft_only"?"Draft-only":"Auto-publishing enabled"} · <strong>Draft-only readiness:</strong> {preflight.draftOnlyReady?"Configuration checks passed":"Action required"}</p>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{Object.entries(preflight.checks).map(([name,enabled])=><span key={name} style={{padding:"5px 8px",background:enabled?"#e0eee5":"#fff0d5",borderRadius:7}}>{name.replace(/([A-Z])/g," $1")}: {enabled?"Yes":"No"}</span>)}</div>
+    <p><strong>Queue snapshot:</strong> {preflight.database.pendingApprovedPosts} approved scheduled post(s), {preflight.database.overdueApprovedPosts} overdue, {preflight.database.plannedJobs} planned writing jobs, {preflight.database.failedJobs} failed jobs.</p>
+    {preflight.blockers.length>0&&<><strong>Release blockers:</strong><ul>{preflight.blockers.map((message,i)=><li key={i}>{message}</li>)}</ul></>}
+    {preflight.databaseError&&<p>{preflight.databaseError}</p>}
+    <p style={{color:"#586b5f"}}>{preflight.note}</p>
+   </div>}
+  </section>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,330px),1fr))",gap:18}}>
    <section style={box}><h2 style={{fontSize:23,marginTop:0}}>Optional: suggest a topic yourself</h2><p style={{fontSize:13,lineHeight:1.7}}>JUDAH chooses topics automatically from the Worship Unscripted knowledge base and avoids repeating past articles. You only need this form if you have a specific idea to add.</p>
     <form onSubmit={plan}>
