@@ -91,7 +91,7 @@ test("Manual JUDAH runs cannot publish, while authenticated cron can",()=>{
  const admin=fs.readFileSync(path.join(root,"app/api/blog-admin/schedule/route.ts"),"utf8");
  const cron=fs.readFileSync(path.join(root,"app/api/cron/judah-blog/route.ts"),"utf8");
  assert.match(scheduler,/runJudahBlogSchedule\(oidcToken:string,allowPublishing=false\)/);
- assert.match(scheduler,/allowPublishing&&process\.env\.JUDAH_AUTO_PUBLISH_ENABLED==="true"\?await db\.query/);
+ assert.match(scheduler,/allowPublishing&&autonomyEnabled\(\)/);
  assert.match(admin,/runJudahBlogSchedule\(getVercelIdentityToken\(req\.headers\)\)/);
  assert.match(cron,/runJudahBlogSchedule\(getVercelIdentityToken\(req\.headers\),true\)/);
 });
@@ -104,8 +104,9 @@ test("Saving a draft invalidates any previously approved scheduled publication",
 
 test("Cron publishing additionally requires an explicit independent environment flag",()=>{
  const scheduler=fs.readFileSync(path.join(root,"lib/judah-blog-scheduler.ts"),"utf8");
- assert.match(scheduler,/allowPublishing&&process\.env\.JUDAH_AUTO_PUBLISH_ENABLED==="true"\?await db\.query/);
+ assert.match(scheduler,/allowPublishing&&autonomyEnabled\(\)/);
  assert.match(scheduler,/scheduled_approved_at IS NOT NULL/);
+ assert.match(scheduler,/auto_publish_eligible=TRUE/);
 });
 test("Production preflight is authenticated, read-only and reports the publication queue",()=>{
  const route=fs.readFileSync(path.join(root,"app/api/blog-admin/preflight/route.ts"),"utf8");
