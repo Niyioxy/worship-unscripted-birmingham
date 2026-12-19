@@ -18,8 +18,15 @@ export function autonomyEnabled(env:Record<string,string|undefined>=process.env)
  return env.JUDAH_AUTO_PUBLISH_ENABLED==="true"&&env.JUDAH_V5_AUTO_PUBLISH_ENABLED==="true";
 }
 export function eligibleForAutomaticPublishing(audit:V5Audit,article:BlogDraft){
- return audit.version==="v5"&&audit.decision==="eligible"&&audit.externalTextVerified&&
-  audit.independentReviewPassed&&audit.reasons.length===0&&audit.contentHash===contentFingerprint(article);
+ if(!audit||audit.version!=="v5")return false;
+ const age=Date.now()-Date.parse(audit.checkedAt);
+ // A dated review must be at least a day old (enforced by SQL) but no more than 14 days old.
+ // Never release a stale backlog when publishing is switched on later.
+ if(!Number.isFinite(age)||age<0||age>14*86400000)return false;
+ return audit.decision==="eligible"&&audit.externalTextVerified&&audit.independentReviewPassed&&
+  audit.reasons.length===0&&Array.isArray(audit.references)&&audit.references.length>=1&&audit.references.length<=4&&
+  audit.references.every(r=>r.verified===true&&r.source==="World English Bible")&&
+  audit.contentHash===contentFingerprint(article);
 }
 function extractReference(text:string){
  // v5 only auto-approves explicitly located book/chapter/verse references.
