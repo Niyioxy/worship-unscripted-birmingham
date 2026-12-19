@@ -21,7 +21,7 @@ function load(file){
 }
 const {autonomyEnabled,contentFingerprint,eligibleForAutomaticPublishing,auditAutonomousDraft}=load("lib/judah-v5-autonomy.ts");
 const article={title:"Worship and Prayer",slug:"worship-and-prayer-77",excerpt:"Discover how daily prayer and worship help believers live in faith and care for their neighbours.",body:"Prayer and worship shape ordinary Christian life. ".repeat(40)};
-const audit={version:"v5",decision:"eligible",reasons:[],references:[{reference:"John 4:23",source:"World English Bible",verified:true}],externalTextVerified:true,independentReviewPassed:true,contentHash:contentFingerprint(article),checkedAt:"2026-12-19T00:00:00.000Z"};
+const audit={version:"v5",decision:"eligible",reasons:[],references:[{reference:"John 4:23",source:"World English Bible",verified:true}],externalTextVerified:true,independentReviewPassed:true,contentHash:contentFingerprint(article),checkedAt:new Date().toISOString()};
 const job={id:77,topic:"Worship and prayer",tone:"Warm and reflective",length:"medium",draft_due_at:"2026-12-19T00:00:00.000Z"};
 test("Autonomous publication is disabled unless BOTH explicit switches are true",()=>{
  assert.equal(autonomyEnabled({}),false);
@@ -38,6 +38,9 @@ test("Only exact unchanged audited article can pass release eligibility",()=>{
  assert.equal(eligibleForAutomaticPublishing({...audit,reasons:["Unverified"]},article),false);
  assert.equal(eligibleForAutomaticPublishing({...audit,externalTextVerified:false},article),false);
  assert.equal(eligibleForAutomaticPublishing({...audit,independentReviewPassed:false},article),false);
+ assert.equal(eligibleForAutomaticPublishing({...audit,checkedAt:new Date(Date.now()-15*86400000).toISOString()},article),false);
+ assert.equal(eligibleForAutomaticPublishing({...audit,references:[]},article),false);
+ assert.equal(eligibleForAutomaticPublishing({...audit,references:[{reference:"John 4:23",source:"World English Bible",verified:false}]},article),false);
 });
 test("An article without source-checkable Scripture is held and requires no network access",async()=>{
  const result=await auditAutonomousDraft(job,article);
