@@ -18,15 +18,19 @@ export async function GET(req:NextRequest){
   const db=blogDb();
   const v4Columns=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('editorial_report','review_status','reviewed_at','revision_count')");
   const v4Ready=Number(v4Columns.rows[0]?.n)===4;
+  const v5Columns=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('auto_publish_eligible','auto_publish_audit','auto_publish_eligible_at','auto_publish_content_hash')");
+  const v5Ready=Number(v5Columns.rows[0]?.n)===4;
   const rows=await db.query(`SELECT s.id,s.topic,s.tone,s.length,s.draft_due_at,s.state,s.post_id,s.attempts,s.last_error,s.primary_keyword,s.supporting_keywords,s.search_intent,s.seo_rationale,s.seo_source,
     ${v4Ready?"s.review_status,s.editorial_report,s.reviewed_at,s.revision_count,":""}
+    ${v5Ready?"s.auto_publish_eligible,s.auto_publish_audit,s.auto_publish_eligible_at,":""}
     p.title AS post_title,p.slug AS post_slug
     FROM public.wu_blog_schedule s LEFT JOIN public.wu_blog_posts p ON p.id=s.post_id
     ORDER BY s.draft_due_at DESC LIMIT 100`);
   const searchSignals=await db.query("SELECT query,clicks,impressions,period_start,period_end FROM public.wu_blog_search_queries ORDER BY impressions DESC LIMIT 15");
   const pending=await db.query(`SELECT id,title,slug,status,scheduled_publish_at,scheduled_approved_at
     FROM public.wu_blog_posts WHERE scheduled_publish_at IS NOT NULL ORDER BY scheduled_publish_at ASC LIMIT 100`);
-  return blogReply({ok:true,items:rows.rows,publishing:pending.rows,searchSignals:searchSignals.rows,v4Ready,
+  return blogReply({ok:true,items:rows.rows,publishing:pending.rows,searchSignals:searchSignals.rows,v4Ready,v5Ready,
+    autoPublishingActive:process.env.JUDAH_AUTO_PUBLISH_ENABLED==="true"&&process.env.JUDAH_V5_AUTO_PUBLISH_ENABLED==="true",
     automationConfigured:process.env.JUDAH_BLOG_AUTOMATION_ENABLED==="true"&&Boolean(process.env.CRON_SECRET)&&Boolean(process.env.BLOG_OPENAI_API_KEY),
     autoplanEnabled:process.env.JUDAH_BLOG_AUTOPLAN_ENABLED==="true",
     searchConsoleConnected:process.env.JUDAH_GSC_SYNC_ENABLED==="true"&&searchConsoleConfigured()});
