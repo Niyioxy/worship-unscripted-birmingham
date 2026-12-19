@@ -195,7 +195,7 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
  // Keep the legacy human-approved scheduler, but never run it without explicit approval.
  // v5 autonomous publication also requires a SECOND explicit flag and a fresh audit matching exact content.
- const humanPublished=allowPublishing&&process.env.JUDAH_AUTO_PUBLISH_ENABLED==="true"
+ const humanPublished=allowPublishing&&autonomyEnabled()
   ?await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
    WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
