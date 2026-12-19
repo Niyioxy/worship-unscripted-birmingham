@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:judah-v4": "node --test tests/judah-v4-quality.test.cjs"
+    "test:judah-v4": "node --test tests/judah-v4-quality.test.cjs",
+    "test:judah-v5": "node --test tests/judah-v5-autonomy.test.cjs"
   },
   "dependencies": {
     "next": "^15.5.0",
