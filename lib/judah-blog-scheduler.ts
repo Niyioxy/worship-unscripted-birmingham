@@ -296,18 +296,21 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
     const check=await client.query("SELECT state,post_id FROM public.wu_blog_schedule WHERE id=$1 FOR UPDATE",[job.id]);
     if(check.rows[0]?.state!=="processing"||check.rows[0]?.post_id){await client.query("ROLLBACK");continue}
     const slug=article.slug+"-"+job.id;
+    // The stored slug includes the job ID; attest the exact saved article, not the proposal.
+    const storedArticle:BlogDraft={...article,slug:slug.slice(0,120)};
+    const storedAudit=autonomyAudit?{...autonomyAudit,contentHash:contentFingerprint(storedArticle)}:null;
     const ins=await client.query(`INSERT INTO public.wu_blog_posts(slug,title,excerpt,body,status)
       VALUES($1,$2,$3,$4,'draft') RETURNING id`,[slug.slice(0,120),article.title,article.excerpt,article.body]);
     if(v5Ready){
-     const eligible=autonomyAudit!==null&&eligibleForAutomaticPublishing(autonomyAudit,article);
+     const eligible=storedAudit!==null&&eligibleForAutomaticPublishing(storedAudit,storedArticle);
      await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status=$3,
       editorial_report=$4::jsonb,reviewed_at=now(),revision_count=$5,updated_at=now(),last_error=NULL,
       auto_publish_eligible=$6,auto_publish_audit=$7::jsonb,
       auto_publish_eligible_at=CASE WHEN $6 THEN now() ELSE NULL END,
       auto_publish_content_hash=$8 WHERE id=$1`,[
        job.id,ins.rows[0].id,eligible?"review_ready":"needs_attention",
-       JSON.stringify(report),revisionCount,eligible,autonomyAudit?JSON.stringify(autonomyAudit):null,
-       autonomyAudit?.contentHash||null
+       JSON.stringify(report),revisionCount,eligible,storedAudit?JSON.stringify(storedAudit):null,
+       storedAudit?.contentHash||null
       ]);
     }else{
      await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status='needs_attention',
