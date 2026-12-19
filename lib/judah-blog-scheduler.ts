@@ -3,6 +3,7 @@ import {stripBlogHashes} from "@/lib/blog-text";
 import {syncJudahSearchQueries} from "@/lib/judah-search-console";
 import {JUDAH_EDITORIAL_KNOWLEDGE} from "@/lib/judah-editorial-knowledge";
 import {blogDb} from "@/lib/blog-manager";
+import {auditAutonomousDraft,autonomyEnabled,contentFingerprint,eligibleForAutomaticPublishing,type V5Audit} from "@/lib/judah-v5-autonomy";
 
 export type BlogDraft={title:string;slug:string;excerpt:string;body:string};
 export type DraftJob={id:number;topic:string;tone:string;length:"short"|"medium"|"long";draft_due_at:string;primary_keyword?:string|null;supporting_keywords?:string[];search_intent?:string|null;seo_rationale?:string|null};
@@ -192,18 +193,55 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
  try{const gsc=await syncJudahSearchQueries(oidcToken);searchConsoleRows=gsc.rows}
  catch(e){searchConsoleError=e instanceof Error?e.message.slice(0,130):"Search Console sync unavailable"}
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
- // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
- const published=allowPublishing&&process.env.JUDAH_AUTO_PUBLISH_ENABLED==="true"?await db.query(`UPDATE public.wu_blog_posts SET
+ // Keep the legacy human-approved scheduler, but never run it without explicit approval.
+ // v5 autonomous publication also requires a SECOND explicit flag and a fresh audit matching exact content.
+ const humanPublished=allowPublishing&&process.env.JUDAH_AUTO_PUBLISH_ENABLED==="true"
+  ?await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
    WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
      AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
      AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
    RETURNING id`):{rowCount:0};
- // v4 requires migration 016 for report persistence. Do not claim a job until ready.
- // Previously approved publications run only when the separate auto-publish flag is explicitly enabled.
+ let v5Published=0;
+ // Fail closed when migration 017 isn't installed. A flagged draft alone never authorises release.
+ const v5Schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('auto_publish_eligible','auto_publish_audit','auto_publish_eligible_at','auto_publish_content_hash')");
+ const v5Ready=Number(v5Schema.rows[0]?.n)===4;
+ if(allowPublishing&&autonomyEnabled()&&v5Ready){
+  const queued=await db.query(`SELECT s.id AS job_id,s.post_id,s.auto_publish_audit,p.title,p.slug,p.excerpt,p.body
+     FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
+     WHERE s.state='drafted' AND s.auto_publish_eligible=TRUE
+     AND s.auto_publish_eligible_at <= now()-interval '24 hours'
+     AND p.status='draft' AND p.scheduled_publish_at IS NULL AND p.scheduled_approved_at IS NULL
+     ORDER BY s.auto_publish_eligible_at ASC LIMIT 2`);
+  for(const candidate of queued.rows){
+   const article:BlogDraft={title:candidate.title,slug:candidate.slug,excerpt:candidate.excerpt,body:candidate.body};
+   const audit=candidate.auto_publish_audit as V5Audit|null;
+   if(!audit||!eligibleForAutomaticPublishing(audit,article))continue;
+   const client=await db.connect();
+   try{
+    await client.query("BEGIN");
+    const locked=await client.query(`SELECT s.auto_publish_eligible,s.auto_publish_audit,s.auto_publish_content_hash,
+      p.status,p.title,p.slug,p.excerpt,p.body,p.scheduled_publish_at,p.scheduled_approved_at
+      FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
+      WHERE s.id=$1 AND p.id=$2 FOR UPDATE OF s,p`,[candidate.job_id,candidate.post_id]);
+    const row=locked.rows[0];
+    const current=row&&{title:row.title,slug:row.slug,excerpt:row.excerpt,body:row.body};
+    if(!row||row.status!=="draft"||!row.auto_publish_eligible||row.scheduled_publish_at||row.scheduled_approved_at||
+       !current||!eligibleForAutomaticPublishing(row.auto_publish_audit as V5Audit,current)||
+       row.auto_publish_content_hash!==contentFingerprint(current)||!autonomyEnabled()){
+      await client.query("ROLLBACK");continue;
+    }
+    const published=await client.query("UPDATE public.wu_blog_posts SET status='published',published_at=now(),updated_at=now() WHERE id=$1 AND status='draft' RETURNING id",[candidate.post_id]);
+    if(!published.rowCount){await client.query("ROLLBACK");continue}
+    await client.query("UPDATE public.wu_blog_schedule SET auto_publish_eligible=FALSE,updated_at=now() WHERE id=$1",[candidate.job_id]);
+    await client.query("COMMIT");v5Published++;
+   }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+  }
+ }
+ // v4 requires migration 016; v5 draft generation continues but never grants eligibility without 017.
  const schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('editorial_report','review_status','reviewed_at','revision_count')");
- if(Number(schema.rows[0]?.n)!==4)return {planned,drafted:0,failed:0,published:published.rowCount||0,
-  planningError:"JUDAH v4 writing paused: run migration 016 in the Preview Neon database.",searchConsoleRows,searchConsoleError};
+ if(Number(schema.rows[0]?.n)!==4)return {planned,drafted:0,failed:0,published:(humanPublished.rowCount||0)+v5Published,
+  planningError:"JUDAH writing paused: run migration 016 first.",searchConsoleRows,searchConsoleError};
  // Claim one due writing job per invocation; stale leases can be retried once.
  const claim=await db.query(`UPDATE public.wu_blog_schedule SET state='processing',attempts=attempts+1,started_at=now(),updated_at=now(),last_error=NULL
    WHERE id IN (SELECT id FROM public.wu_blog_schedule
@@ -232,6 +270,25 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
     report=inspectEditorialDraft(article,job.length,revisionCount);
     if(report.status!=="review_ready")throw Error("JUDAH v4 final checks rejected revision: "+report.issues.join("; ").slice(0,100));
    }
+   // v5's stricter second opinion cannot silently convert uncertainty into approval.
+   let autonomyAudit:V5Audit|null=null;
+   if(v5Ready){
+    autonomyAudit=await auditAutonomousDraft(job,article);
+    if(autonomyAudit.decision!=="eligible"&&revisionCount===0){
+     revisionCount=1;
+     const feedback=autonomyAudit.reasons.slice(0,3).join("; ");
+     try{
+      const corrected=await reviseScheduledBlogDraft(job,article,feedback);
+      const rereviewed=await reviewScheduledBlogDraft(job,corrected);
+      const newReport=inspectEditorialDraft(rereviewed,job.length,revisionCount);
+      if(newReport.status==="review_ready"){
+       article=rereviewed;
+       report=newReport;
+       autonomyAudit=await auditAutonomousDraft(job,article);
+      }
+     }catch{ /* Keep the original, held article; final review failed closed. */ }
+    }
+   }
    // Idempotent: insert post in transaction with job row locked.
    const client=await db.connect();
    try{
@@ -241,7 +298,22 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
     const slug=article.slug+"-"+job.id;
     const ins=await client.query(`INSERT INTO public.wu_blog_posts(slug,title,excerpt,body,status)
       VALUES($1,$2,$3,$4,'draft') RETURNING id`,[slug.slice(0,120),article.title,article.excerpt,article.body]);
-    await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status='review_ready',editorial_report=$3::jsonb,reviewed_at=now(),revision_count=$4,updated_at=now(),last_error=NULL WHERE id=$1`,[job.id,ins.rows[0].id,JSON.stringify(report),revisionCount]);
+    if(v5Ready){
+     const eligible=autonomyAudit!==null&&eligibleForAutomaticPublishing(autonomyAudit,article);
+     await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status=$3,
+      editorial_report=$4::jsonb,reviewed_at=now(),revision_count=$5,updated_at=now(),last_error=NULL,
+      auto_publish_eligible=$6,auto_publish_audit=$7::jsonb,
+      auto_publish_eligible_at=CASE WHEN $6 THEN now() ELSE NULL END,
+      auto_publish_content_hash=$8 WHERE id=$1`,[
+       job.id,ins.rows[0].id,eligible?"review_ready":"needs_attention",
+       JSON.stringify(report),revisionCount,eligible,autonomyAudit?JSON.stringify(autonomyAudit):null,
+       autonomyAudit?.contentHash||null
+      ]);
+    }else{
+     await client.query(`UPDATE public.wu_blog_schedule SET state='drafted',post_id=$2,review_status='needs_attention',
+      editorial_report=$3::jsonb,reviewed_at=now(),revision_count=$4,updated_at=now(),last_error=NULL WHERE id=$1`,
+      [job.id,ins.rows[0].id,JSON.stringify(report),revisionCount]);
+    }
     await client.query("COMMIT");drafted++;
    }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
   }catch(e){
@@ -252,5 +324,5 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
    await db.query("UPDATE public.wu_blog_schedule SET state='failed',review_status='needs_attention',editorial_report=$3::jsonb,reviewed_at=now(),revision_count=$4,last_error=$2,updated_at=now() WHERE id=$1 AND state='processing'",[job.id,message,failureReport?JSON.stringify(failureReport):null,revisionCount]);
   }
  }
- return {planned,drafted,failed,published:published.rowCount||0,planningError,searchConsoleRows,searchConsoleError};
+ return {planned,drafted,failed,published:(humanPublished.rowCount||0)+v5Published,planningError,searchConsoleRows,searchConsoleError};
 }
