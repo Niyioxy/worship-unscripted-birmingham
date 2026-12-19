@@ -91,7 +91,7 @@ test("Manual JUDAH runs cannot publish, while authenticated cron can",()=>{
  const admin=fs.readFileSync(path.join(root,"app/api/blog-admin/schedule/route.ts"),"utf8");
  const cron=fs.readFileSync(path.join(root,"app/api/cron/judah-blog/route.ts"),"utf8");
  assert.match(scheduler,/runJudahBlogSchedule\(oidcToken:string,allowPublishing=false\)/);
- assert.match(scheduler,/allowPublishing\?await db\.query/);
+ assert.match(scheduler,/allowPublishing&&process\.env\.JUDAH_AUTO_PUBLISH_ENABLED==="true"\?await db\.query/);
  assert.match(admin,/runJudahBlogSchedule\(getVercelIdentityToken\(req\.headers\)\)/);
  assert.match(cron,/runJudahBlogSchedule\(getVercelIdentityToken\(req\.headers\),true\)/);
 });
