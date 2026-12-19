@@ -193,14 +193,14 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
  catch(e){searchConsoleError=e instanceof Error?e.message.slice(0,130):"Search Console sync unavailable"}
  try{planned=await planUpcomingTopics()}catch(e){planningError=e instanceof Error?e.message.slice(0,130):"JUDAH topic planning failed"}
  // Publish only human-reviewed posts with an explicit approved scheduling timestamp.
- const published=allowPublishing?await db.query(`UPDATE public.wu_blog_posts SET
+ const published=allowPublishing&&process.env.JUDAH_AUTO_PUBLISH_ENABLED==="true"?await db.query(`UPDATE public.wu_blog_posts SET
    status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
    WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
      AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
      AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
    RETURNING id`):{rowCount:0};
  // v4 requires migration 016 for report persistence. Do not claim a job until ready.
- // Existing explicitly approved publications above continue to operate normally.
+ // Previously approved publications run only when the separate auto-publish flag is explicitly enabled.
  const schema=await db.query("SELECT COUNT(*)::int AS n FROM information_schema.columns WHERE table_schema='public' AND table_name='wu_blog_schedule' AND column_name IN ('editorial_report','review_status','reviewed_at','revision_count')");
  if(Number(schema.rows[0]?.n)!==4)return {planned,drafted:0,failed:0,published:published.rowCount||0,
   planningError:"JUDAH v4 writing paused: run migration 016 in the Preview Neon database.",searchConsoleRows,searchConsoleError};
