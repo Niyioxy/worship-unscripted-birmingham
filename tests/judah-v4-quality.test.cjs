@@ -114,6 +114,6 @@ test("Production preflight is authenticated, read-only and reports the publicati
  assert.match(route,/pendingApprovedPosts/);
  assert.match(route,/overdueApprovedPosts/);
  assert.match(route,/v4MigrationReady/);
- assert.match(route,/JUDAH_AUTO_PUBLISH_ENABLED/);
+ assert.match(route,/autonomyEnabled\(\)/);
  assert.doesNotMatch(route,/db\.query\(\s*`?(?:INSERT|UPDATE|DELETE|ALTER)/i);
 });
