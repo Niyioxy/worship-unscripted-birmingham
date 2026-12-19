@@ -4,9 +4,9 @@ import Link from "next/link";
 import {CalendarClock,ArrowLeft,RefreshCw,PlayCircle,Send,SquarePen} from "lucide-react";
 
 type EditorialReport={version:string;status:string;overall:number;scores:Record<string,number>;issues:string[];scriptureReferences:string[];scriptureCheck:string;revisionCount:number;reviewedAt:string};
-type Job={review_status?:string;editorial_report?:EditorialReport|null;reviewed_at?:string|null;revision_count?:number;id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number;primary_keyword:string|null;supporting_keywords:string[];search_intent:string|null;seo_rationale:string|null;seo_source:string};
+type Job={auto_publish_eligible?:boolean;auto_publish_eligible_at?:string|null;auto_publish_audit?:{version:string;decision:string;reasons:string[];references:Array<{reference:string;verified:boolean}>;checkedAt:string}|null;review_status?:string;editorial_report?:EditorialReport|null;reviewed_at?:string|null;revision_count?:number;id:number;topic:string;tone:string;length:string;state:string;draft_due_at:string;post_id:number|null;post_title:string|null;last_error:string|null;attempts:number;primary_keyword:string|null;supporting_keywords:string[];search_intent:string|null;seo_rationale:string|null;seo_source:string};
 type QuerySignal={query:string;clicks:number;impressions:number;period_start:string;period_end:string};
-type Preflight={environment:string;mode:string;draftOnlyReady:boolean;checks:Record<string,boolean>;database:{connected:boolean;v4MigrationReady:boolean;pendingApprovedPosts:number;overdueApprovedPosts:number;plannedJobs:number;failedJobs:number};databaseError:string|null;blockers:string[];checkedAt:string;note:string};
+type Preflight={environment:string;mode:string;draftOnlyReady:boolean;checks:Record<string,boolean>;database:{connected:boolean;v4MigrationReady:boolean;v5MigrationReady:boolean;v5EligibleDrafts:number;v5HeldDrafts:number;pendingApprovedPosts:number;overdueApprovedPosts:number;plannedJobs:number;failedJobs:number};databaseError:string|null;blockers:string[];checkedAt:string;note:string};
 type QueuePost={id:number;title:string;slug:string;status:string;scheduled_publish_at:string;scheduled_approved_at:string};
 const box={background:"#fff",border:"1px solid #e2e8e1",borderRadius:16,padding:"clamp(18px,4vw,30px)"} as const;
 const field={width:"100%",padding:"11px 13px",font:"inherit",boxSizing:"border-box" as const,border:"1px solid #b7c9bc",borderRadius:9};
@@ -76,7 +76,7 @@ export default function SchedulePage(){
   {notice&&<p role="status" style={{background:"#e3f3e7",padding:14,borderRadius:9}}>{notice}</p>}
   <div style={{background:configured?"#e1f1e4":"#fff1d8",borderRadius:12,padding:15,marginBottom:22}}>
    <strong>{configured?"Daily automation configured":"Daily automation not enabled yet"}</strong>
-   <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. Manual 'Let JUDAH plan and write' runs never publish posts. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} Scheduled publishing requires your separate approval. The daily cron activates only after the Production release and environment setup.</p>
+   <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. Manual 'Let JUDAH plan and write' runs never publish posts. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} JUDAH v5 independently checks Scripture and editorial quality; rejected drafts are held. Automatic publication stays disabled until separate activation of both publishing switches. The daily cron activates only after the Production release and environment setup.</p>
   </div>
   <section style={{...box,marginBottom:20}}>
    <h2 style={{fontSize:22,marginTop:0}}>Production readiness preflight</h2>
@@ -86,7 +86,7 @@ export default function SchedulePage(){
    {preflight&&<div role="status" style={{marginTop:14,fontSize:13,lineHeight:1.7}}>
     <p><strong>Environment:</strong> {preflight.environment} · <strong>Publishing mode:</strong> {preflight.mode==="draft_only"?"Draft-only":"Auto-publishing enabled"} · <strong>Draft-only readiness:</strong> {preflight.draftOnlyReady?"Configuration checks passed":"Action required"}</p>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{Object.entries(preflight.checks).map(([name,enabled])=><span key={name} style={{padding:"5px 8px",background:enabled?"#e0eee5":"#fff0d5",borderRadius:7}}>{name.replace(/([A-Z])/g," $1")}: {enabled?"Yes":"No"}</span>)}</div>
-    <p><strong>Queue snapshot:</strong> {preflight.database.pendingApprovedPosts} approved scheduled post(s), {preflight.database.overdueApprovedPosts} overdue, {preflight.database.plannedJobs} planned writing jobs, {preflight.database.failedJobs} failed jobs.</p>
+    <p><strong>Queue snapshot:</strong> {preflight.database.v5EligibleDrafts||0} v5 eligible draft(s), {preflight.database.v5HeldDrafts||0} v5 held draft(s), {preflight.database.pendingApprovedPosts} approved scheduled post(s), {preflight.database.overdueApprovedPosts} overdue, {preflight.database.plannedJobs} planned writing jobs, {preflight.database.failedJobs} failed jobs.</p>
     {preflight.blockers.length>0&&<><strong>Release blockers:</strong><ul>{preflight.blockers.map((message,i)=><li key={i}>{message}</li>)}</ul></>}
     {preflight.databaseError&&<p>{preflight.databaseError}</p>}
     <p style={{color:"#586b5f"}}>{preflight.note}</p>
@@ -138,6 +138,12 @@ export default function SchedulePage(){
      </div>
      <p style={{fontSize:13}}><strong>Scripture citations detected:</strong> {(j.editorial_report.scriptureReferences||[]).join(", ")||"None recognised"} · <strong>Verification:</strong> Required before publication</p>
      {(j.editorial_report.issues||[]).length>0&&<div style={{fontSize:13}}><strong>Editorial observations:</strong><ul>{j.editorial_report.issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></div>}
+    </details>}
+    {j.auto_publish_audit&&<details style={{fontSize:13,lineHeight:1.6,margin:"12px 0",padding:12,background:j.auto_publish_eligible?"#e0eee5":"#fff0d5",borderRadius:8}}>
+     <summary style={{fontWeight:700,cursor:"pointer"}}>JUDAH v5: {j.auto_publish_eligible?"Eligible after holding period (publishing still controlled by global switches)":"Held from automatic publication"}</summary>
+     <p>Scripture references checked: {(j.auto_publish_audit.references||[]).map(r=>r.reference).join(", ")||"No source-verified references"}.</p>
+     {(j.auto_publish_audit.reasons||[]).length>0&&<ul>{j.auto_publish_audit.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>}
+     <p>AI and passage checks reduce risk but cannot guarantee theological correctness. Publishing remains disabled until separately authorised.</p>
     </details>}
     {j.last_error&&<p style={{fontSize:12,color:"#913f31"}}>Last error: {j.last_error}</p>}
     <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
