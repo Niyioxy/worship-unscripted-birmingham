@@ -65,7 +65,7 @@ export default function SchedulePage(){
   {notice&&<p role="status" style={{background:"#e3f3e7",padding:14,borderRadius:9}}>{notice}</p>}
   <div style={{background:configured?"#e1f1e4":"#fff1d8",borderRadius:12,padding:15,marginBottom:22}}>
    <strong>{configured?"Daily automation configured":"Daily automation not enabled yet"}</strong>
-   <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} Scheduled publishing requires your separate approval. The daily cron activates only after the Production release and environment setup.</p>
+   <p style={{fontSize:13,margin:"5px 0 0",lineHeight:1.65}}>JUDAH checks the writing queue daily. Manual 'Let JUDAH plan and write' runs never publish posts. {autoplan?"Automatic topic planning is enabled for Tuesday and Friday drafts.":"Automatic topic planning is off; you can still schedule topics manually."} Scheduled publishing requires your separate approval. The daily cron activates only after the Production release and environment setup.</p>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,330px),1fr))",gap:18}}>
    <section style={box}><h2 style={{fontSize:23,marginTop:0}}>Optional: suggest a topic yourself</h2><p style={{fontSize:13,lineHeight:1.7}}>JUDAH chooses topics automatically from the Worship Unscripted knowledge base and avoids repeating past articles. You only need this form if you have a specific idea to add.</p>
@@ -96,7 +96,7 @@ export default function SchedulePage(){
      <input id="approval-date" style={field} type="datetime-local" required value={publishAt} onChange={e=>setPublishAt(e.target.value)}/>
      <button disabled={busy||!selectedPost} style={{...btn,marginTop:17,background:"#7f612e"}}><Send size={16} style={{display:"inline",verticalAlign:"middle"}}/> Approve schedule</button>
     </form>
-    <p style={{fontSize:12,lineHeight:1.7}}>Publication runs at the next daily cron after the approved time, not exactly at the minute entered.</p>
+    <p style={{fontSize:12,lineHeight:1.7}}>Publication runs at the next authorised daily cron after the approved time, not exactly at the minute entered. Editing the draft afterwards clears this approval.</p>
    </section>
   </div>
   <section style={{...box,marginTop:20}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:24,margin:"0 0 8px"}}>Writing queue</h2><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>void refresh()} disabled={busy} style={{...btn,background:"#66786b"}}><RefreshCw size={15} style={{display:"inline",verticalAlign:"middle"}}/> Refresh</button><button type="button" onClick={()=>void action({action:"run"})} disabled={busy||!configured} style={btn}><PlayCircle size={15} style={{display:"inline",verticalAlign:"middle"}}/> {busy?" JUDAH is working…":" Let JUDAH plan and write"}</button></div></div>
