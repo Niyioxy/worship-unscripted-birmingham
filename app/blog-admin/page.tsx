@@ -96,7 +96,7 @@ export default function BlogManager(){
   try{
    const payload={action,id:selected,title,slug,excerpt,body,cover_image_url:coverImage,cover_image_alt:coverAlt,cover_photo_credit:photoCredit,cover_photo_source:photoSource};
    const result=await request("/api/blog-admin/posts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-   setMessage(action==="publish"?"Published!":action==="unpublish"?"Unpublished.":"Saved successfully");
+   setMessage(action==="publish"?"Published!":action==="unpublish"?"Unpublished.":action==="save"?"Saved successfully. Any previously approved publication schedule has been cleared; approve again after reviewing the changes.":"Saved successfully");
    await load();
    if(action==="create"&&result.id)setSelected(Number(result.id));
    if(action==="archive")fresh();
