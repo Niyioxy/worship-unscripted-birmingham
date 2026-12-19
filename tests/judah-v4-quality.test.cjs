@@ -101,3 +101,18 @@ test("Saving a draft invalidates any previously approved scheduled publication",
  assert.match(save,/scheduled_publish_at=NULL,scheduled_approved_at=NULL/);
  assert.match(save,/WHERE id=\$1 AND status='draft'/);
 });
+
+test("Cron publishing additionally requires an explicit independent environment flag",()=>{
+ const scheduler=fs.readFileSync(path.join(root,"lib/judah-blog-scheduler.ts"),"utf8");
+ assert.match(scheduler,/allowPublishing&&process\.env\.JUDAH_AUTO_PUBLISH_ENABLED==="true"\?await db\.query/);
+ assert.match(scheduler,/scheduled_approved_at IS NOT NULL/);
+});
+test("Production preflight is authenticated, read-only and reports the publication queue",()=>{
+ const route=fs.readFileSync(path.join(root,"app/api/blog-admin/preflight/route.ts"),"utf8");
+ assert.match(route,/blogBlocked\(req\)/);
+ assert.match(route,/pendingApprovedPosts/);
+ assert.match(route,/overdueApprovedPosts/);
+ assert.match(route,/v4MigrationReady/);
+ assert.match(route,/JUDAH_AUTO_PUBLISH_ENABLED/);
+ assert.doesNotMatch(route,/db\.query\(\s*`?(?:INSERT|UPDATE|DELETE|ALTER)/i);
+});
