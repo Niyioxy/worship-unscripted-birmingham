@@ -107,7 +107,7 @@ export default function BlogManager(){
  const isPublished=current?.status==="published";
  return <main style={{background:"#f4f5ef",color:"#19342c",minHeight:"100vh",fontFamily:"system-ui,sans-serif",padding:"30px max(16px,calc((100vw - 1200px)/2)) 80px"}}>
   <Link href="/blog" style={{display:"inline-flex",alignItems:"center",gap:7,color:"#2c5f4b"}}><ArrowLeft size={16}/> Back to blog</Link>
-  <div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><Link href="/blog-admin/schedule" style={{...button,textDecoration:"none",display:"inline-flex",alignItems:"center",gap:8}}>JUDAH Content Calendar</Link></div>
+  <div style={{display:"flex",justifyContent:"flex-end",marginTop:12,gap:10,flexWrap:"wrap"}}><Link href="/blog-admin/performance" style={{...button,textDecoration:"none"}}>Blog performance</Link><Link href="/blog-admin/schedule" style={{...button,textDecoration:"none",display:"inline-flex",alignItems:"center",gap:8}}>JUDAH Content Calendar</Link></div>
   <header style={{margin:"32px 0",display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}>
    <div style={{background:"#e5d1a9",padding:17,borderRadius:14}}><BookOpenText size={29}/></div>
    <div><p style={{letterSpacing:2,fontSize:12,margin:0}}>WORSHIP UNSCRIPTED BIRMINGHAM</p><h1 style={{fontSize:"clamp(30px,5vw,48px)",margin:"3px 0"}}>Blog Manager</h1><p style={{margin:0}}>Write, preview and publish without editing code.</p></div>
@@ -260,3 +260,4 @@ export default function BlogManager(){
   <footer style={{marginTop:28,fontSize:12,color:"#5b6d62"}}>Blog Manager is separate from JUDAH and from attendee registrations. Publishing makes posts immediately public when the CMS is enabled.</footer>
  </main>;
 }
+
