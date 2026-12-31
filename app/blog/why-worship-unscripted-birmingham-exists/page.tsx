@@ -1,3 +1,4 @@
+import ReadMeter from "../ReadMeter";
 import {DEFAULT_BLOG_COVER,DEFAULT_BLOG_COVER_ALT,safeBlogCover} from "@/lib/blog-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -35,7 +36,7 @@ export default async function FirstReflection(){
     <p className="kicker">WORSHIP • PRAYER • FELLOWSHIP</p>
     {paragraphs.map((p,i)=>p.startsWith("## ")?<h2 key={i} style={{fontSize:"clamp(24px,3vw,32px)",margin:"48px 0 20px"}}>{p.slice(3)}</h2>:<p key={i} style={{fontSize:"clamp(16px,1.7vw,18px)",lineHeight:1.9,margin:"0 0 22px",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{p}</p>)}
     <p style={{marginTop:42,borderTop:"1px solid #d4d0c6",paddingTop:20}}><Link href="/blog" style={{color:"#345c4d",fontWeight:700}}>← All worship reflections</Link></p>
-   </div></article>
+   <ReadMeter slug="why-worship-unscripted-birmingham-exists"/></div></article>
   </InnerPage>;
  }
 
@@ -62,6 +63,7 @@ export default async function FirstReflection(){
     <p style={copy}>Meaningful communities grow through people who listen, serve and show up with generosity. If you share this vision, you can read more about <Link href="/vision" style={{textDecoration:"underline"}}>our vision</Link>, explore <Link href="/experience" style={{textDecoration:"underline"}}>the experience</Link>, or learn how to <Link href="/get-involved" style={{textDecoration:"underline"}}>get involved</Link>. You can also use our <Link href="/contact" style={{textDecoration:"underline"}}>contact page</Link> to enquire about collaboration.</p>
     <p style={copy}>We are not promising a perfect production. We are preparing something prayerfully and intentionally: a space where worship points beyond the stage and back to Christ.</p>
     <p style={{marginTop:42,borderTop:"1px solid #d4d0c6",paddingTop:20}}><Link href="/blog" style={{color:"#345c4d",fontWeight:700}}>← All worship reflections</Link></p>
-   </div></article>
+   <ReadMeter slug="why-worship-unscripted-birmingham-exists"/></div></article>
  </InnerPage>;
 }
+

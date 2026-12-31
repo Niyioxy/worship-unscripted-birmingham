@@ -1,0 +1,295 @@
+.wuReport {
+  background: #f4f5ef;
+  color: #193b35;
+  min-height: 100vh;
+  font:
+    15px/1.5 "DM Sans",
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.wuReport .wuWidth {
+  width: min(1210px, 93%);
+  margin: auto;
+}
+.wuReport header {
+  background:
+    radial-gradient(ellipse at 75% 120%, #285b4d, transparent 68%), #102f29;
+  color: #fff;
+  padding: 26px 0 64px;
+}
+.wuReport .wuRow,
+.wuReport .wuControls,
+.wuReport td div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wuReport .wuControls {
+  gap: 4px;
+  justify-content: start;
+}
+.wuReport .wuTitle {
+  margin: 30px 0 10px;
+}
+.wuReport h1,
+.wuReport h2,
+.wuReport p {
+  margin: 0;
+}
+.wuReport h1 {
+  font:
+    normal clamp(34px, 5vw, 56px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.wuReport h2 {
+  font-size: 21px;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+.wuReport a,
+.wuReport button {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.wuReport .wuTag {
+  letter-spacing: 0.17em;
+  color: #f1d09b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.wuReport header p,
+.wuReport header a {
+  color: #d2e4d9;
+  font-size: 14px;
+}
+.wuReport button,
+.wuReport select {
+  border: 1px solid #d7e0da;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.wuReport header button,
+.wuReport header select {
+  border-color: #ffffff50;
+  color: white;
+}
+.wuReport select {
+  max-width: min(100%, 380px);
+  text-overflow: ellipsis;
+}
+.wuReport option {
+  background: white;
+  color: #163b32;
+}
+.wuReport button:hover,
+.wuReport a:hover {
+  opacity: 0.75;
+  text-decoration: underline;
+}
+.wuReport .wuControls [aria-pressed="true"] {
+  background: #205747;
+  color: white;
+  border-color: transparent;
+}
+.wuReport header .wuControls [aria-pressed="true"] {
+  background: #f3d297;
+  color: #193b35;
+}
+.wuReport section,
+.wuReport .wuStats {
+  background: white;
+  border: 1px solid #dfe5de;
+  border-radius: 17px;
+  box-shadow: 0 4px 10px #183d3205;
+  padding: 24px;
+  margin-top: 18px;
+  min-width: 0;
+}
+.wuReport .wuStats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: -38px;
+  padding: 22px 0;
+}
+.wuReport .wuStats > div {
+  padding: 0 clamp(14px, 2vw, 32px);
+  border-left: 1px solid #e2e6de;
+}
+.wuReport .wuStats > div:first-child {
+  border: 0;
+}
+.wuReport .wuStats span,
+.wuReport th {
+  font-size: 12px;
+  font-weight: bold;
+  color: #48665e;
+}
+.wuReport strong {
+  display: block;
+  font-size: clamp(23px, 2.6vw, 38px);
+  letter-spacing: -0.035em;
+}
+.wuReport small,
+.wuReport section p,
+.wuReport footer,
+.wuReport .wuNote {
+  color: #586e66;
+  font-size: 13px;
+}
+.wuReport .wuNote {
+  margin: 16px 4px;
+}
+.wuReport footer {
+  padding: 20px 4px 38px;
+}
+.wuReport .wuPlot,
+.wuReport .wuEmpty {
+  min-height: 176px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow: auto;
+}
+.wuReport .wuEmpty {
+  align-items: center;
+  justify-content: center;
+  color: #617369;
+  min-height: 132px;
+}
+.wuReport .wuPlot > div {
+  flex: 1;
+  min-width: 52px;
+  text-align: center;
+  font-size: 12px;
+}
+.wuReport .wuPlot i {
+  display: block;
+  background: #32745f;
+  border-radius: 6px 6px 1px 1px;
+  margin: 6px auto;
+  width: 65%;
+  max-width: 80px;
+}
+.wuReport .wuPlot > div:last-child i {
+  background: #c49750;
+}
+.wuReport .wuScroll {
+  overflow: auto;
+  margin-top: 20px;
+}
+.wuReport table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.wuReport th,
+.wuReport td {
+  padding: 13px 11px;
+  text-align: right;
+  border-bottom: 1px solid #e7ece6;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.wuReport th {
+  background: #f1f5f0;
+  font-size: 12px;
+}
+.wuReport td:first-child,
+.wuReport th:first-child {
+  text-align: left;
+  min-width: 275px;
+  max-width: 370px;
+  white-space: normal;
+}
+.wuReport td div {
+  flex-wrap: nowrap;
+}
+.wuReport td button {
+  padding: 0;
+  border: 0;
+  text-align: left;
+  font-size: 15px;
+}
+.wuReport td small {
+  color: #756032;
+  font-size: 12px;
+}
+.wuReport tr.chosen {
+  background: #e8f4ed;
+}
+.wuReport .wuPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.wuReport .wuBar {
+  display: grid;
+  grid-template-columns: minmax(115px, 36%) 1fr 50px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 15px;
+  font-size: 14px;
+}
+.wuReport .wuBar div {
+  background: #f0f3ed;
+  border-radius: 6px;
+}
+.wuReport .wuBar i {
+  display: block;
+  background: #387861;
+  height: 8px;
+  border-radius: 6px;
+}
+.wuReport .wuBar b {
+  text-align: right;
+}
+.wuReport .wuGuide > div {
+  padding: 13px 0;
+  border-bottom: 1px solid #ebeee9;
+}
+.wuReport .wuGuide > div:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+@media (max-width: 840px) {
+  .wuReport .wuStats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px 0;
+  }
+  .wuReport .wuStats > div:nth-child(odd) {
+    border: 0;
+  }
+  .wuReport .wuPair {
+    display: block;
+  }
+  .wuReport section {
+    padding: 16px;
+  }
+  .wuReport .wuTag {
+    font-size: 9px;
+  }
+  .wuReport .wuControls button {
+    padding: 7px 9px;
+  }
+  .wuReport .wuPlot {
+    gap: 2px;
+  }
+  .wuReport .wuPlot > div {
+    min-width: 40px;
+  }
+  .wuReport .wuPlot small {
+    font-size: 10px;
+  }
+  .wuReport td:first-child,
+  .wuReport th:first-child {
+    min-width: 200px;
+  }
+}

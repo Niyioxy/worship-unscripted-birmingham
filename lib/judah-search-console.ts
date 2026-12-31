@@ -129,3 +129,26 @@ export async function syncJudahSearchQueries(oidcToken:string){
  }
  return {synced:true,rows:imported};
 }
+
+
+// Fetch page-day totals independently of the keyword planner and its weekly cache.
+export async function judahArticleSearch(oidcToken:string,startDate:string,endDate:string){
+ const rows:import("./blog-metrics").SearchDay[]=[];
+ if(process.env.JUDAH_GSC_SYNC_ENABLED!=="true"||!searchConsoleConfigured())return {rows,status:"disabled" as const};
+ try{
+ const property=verifiedProperty(),token=await googleToken(oidcToken);
+ const url="https://www.googleapis.com/webmasters/v3/sites/"+encodeURIComponent(property)+"/searchAnalytics/query";
+ const res=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+ body:JSON.stringify({startDate,endDate,dimensions:["page","date"],type:"web",rowLimit:25000,
+ dimensionFilterGroups:[{filters:[{dimension:"page",operator:"contains",expression:"/blog/"}]}]}),
+ signal:AbortSignal.timeout(9000),cache:"no-store"});
+ if(!res.ok)throw Error();
+ const data=await res.json() as {rows?:{keys:string[];clicks:number;impressions:number;position:number}[]};
+ for(const row of data.rows||[]){
+ const path=new URL(row.keys[0]).pathname;
+ const match=path.match(/^\/blog\/([a-z0-9-]+)\/?$/);
+ if(match)rows.push({slug:match[1],day:row.keys[1],clicks:row.clicks,impressions:row.impressions,position:row.position})
+ }
+ return {rows,status:data.rows?.length===25000?"limited" as const:"ready" as const}
+ }catch{return {rows:[],status:"unavailable" as const}}
+}

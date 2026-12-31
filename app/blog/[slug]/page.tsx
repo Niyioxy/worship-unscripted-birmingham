@@ -1,3 +1,4 @@
+import ReadMeter from "../ReadMeter";
 import {stripBlogHashes,isBlogHeading} from "@/lib/blog-text";
 import {DEFAULT_BLOG_COVER,DEFAULT_BLOG_COVER_ALT,safeBlogCover} from "@/lib/blog-cover";
 import type { Metadata } from "next";
@@ -33,6 +34,7 @@ export default async function Article({params}:{params:Promise<{slug:string}>}){
     <p className="kicker">WORSHIP UNSCRIPTED BIRMINGHAM</p>
     {stripBlogHashes(p.body).split(/\n\s*\n/).filter(Boolean).map((paragraph,i,parts)=>isBlogHeading(paragraph,parts[i+1])?<h2 key={i} style={{fontSize:"clamp(24px,3vw,32px)",margin:"48px 0 20px"}}>{paragraph}</h2>:<p key={i} style={{...copy,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{paragraph}</p>)}
     <p style={{marginTop:42,borderTop:"1px solid #d4d0c6",paddingTop:20}}><Link href="/blog" style={{color:"#345c4d",fontWeight:700}}>← All worship reflections</Link></p>
-   </div></article>
+   <ReadMeter slug={p.slug}/></div></article>
  </InnerPage>;
 }
+
