@@ -1,3 +1,4 @@
+import {prepareCover,publishCovered} from "@/lib/judah-cover";
 import {inspectEditorialDraft, type EditorialReport} from "@/lib/judah-v4-quality";
 import {stripBlogHashes} from "@/lib/blog-text";
 import {syncJudahSearchQueries} from "@/lib/judah-search-console";
@@ -199,15 +200,14 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
  const v5Ready=Number(v5Schema.rows[0]?.n)===4;
  // Keep the legacy human-approved scheduler, but never run it without explicit approval.
  // v5 autonomous publication also requires a SECOND explicit flag and a fresh audit matching exact content.
- const humanPublished=allowPublishing&&autonomyEnabled()&&v5Ready
-  ?await db.query(`UPDATE public.wu_blog_posts SET
-   status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
-   WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
-     AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
-     AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
-   RETURNING id`):{rowCount:0};
+ const humanPublished={rowCount:0};
  if(allowPublishing&&autonomyEnabled()&&v5Ready){
-  const queued=await db.query(`SELECT s.id AS job_id,s.post_id,s.auto_publish_audit,p.title,p.slug,p.excerpt,p.body
+  const due=await db.query("SELECT id FROM public.wu_blog_posts WHERE status='draft' AND scheduled_approved_at IS NOT NULL AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at LIMIT 2");
+  await Promise.all(due.rows.map(async ({id})=>{
+   if(await publishCovered(db,id,true).catch(()=>false))humanPublished.rowCount++;
+   else console.warn("Scheduled post held for cover retry",id);
+  }));
+  const queued=await db.query(`SELECT s.id AS job_id,s.post_id,s.auto_publish_audit,p.title,p.slug,p.excerpt,p.body,p.cover_image_url,p.cover_image_alt
      FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
      WHERE s.state='drafted' AND s.auto_publish_eligible=TRUE
      AND s.auto_publish_eligible_at <= now()-interval '24 hours'
@@ -217,21 +217,24 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
    const article:BlogDraft={title:candidate.title,slug:candidate.slug,excerpt:candidate.excerpt,body:candidate.body};
    const audit=candidate.auto_publish_audit as V5Audit|null;
    if(!audit||!eligibleForAutomaticPublishing(audit,article))continue;
+   const cover=await prepareCover(candidate.post_id).catch(()=>null);
+   if(!cover){console.warn("JUDAH post held for cover retry",candidate.post_id);continue}
    const client=await db.connect();
    try{
     await client.query("BEGIN");
     const locked=await client.query(`SELECT s.auto_publish_eligible,s.auto_publish_audit,s.auto_publish_content_hash,
-      p.status,p.title,p.slug,p.excerpt,p.body,p.scheduled_publish_at,p.scheduled_approved_at
+      p.cover_image_url,p.cover_image_alt,p.status,p.title,p.slug,p.excerpt,p.body,p.scheduled_publish_at,p.scheduled_approved_at
       FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
       WHERE s.id=$1 AND p.id=$2 FOR UPDATE OF s,p`,[candidate.job_id,candidate.post_id]);
     const row=locked.rows[0];
     const current=row&&{title:row.title,slug:row.slug,excerpt:row.excerpt,body:row.body};
     if(!row||row.status!=="draft"||!row.auto_publish_eligible||row.scheduled_publish_at||row.scheduled_approved_at||
-       !current||!eligibleForAutomaticPublishing(row.auto_publish_audit as V5Audit,current)||
+       row.cover_image_url!==candidate.cover_image_url||row.cover_image_alt!==candidate.cover_image_alt||
+       !current||contentFingerprint(cover)!==contentFingerprint(current)||!eligibleForAutomaticPublishing(row.auto_publish_audit as V5Audit,current)||
        row.auto_publish_content_hash!==contentFingerprint(current)||!autonomyEnabled()){
       await client.query("ROLLBACK");continue;
     }
-    const published=await client.query("UPDATE public.wu_blog_posts SET status='published',published_at=now(),updated_at=now() WHERE id=$1 AND status='draft' RETURNING id",[candidate.post_id]);
+    const published=await client.query("UPDATE public.wu_blog_posts SET status='published',published_at=now(),updated_at=now(),cover_image_url=$2,cover_image_alt=$3,cover_photo_credit='',cover_photo_source=NULL WHERE id=$1 AND status='draft' RETURNING id",[candidate.post_id,cover.cover_image_url,cover.cover_image_alt]);
     if(!published.rowCount){await client.query("ROLLBACK");continue}
     await client.query("UPDATE public.wu_blog_schedule SET auto_publish_eligible=FALSE,updated_at=now() WHERE id=$1",[candidate.job_id]);
     await client.query("COMMIT");v5Published++;
