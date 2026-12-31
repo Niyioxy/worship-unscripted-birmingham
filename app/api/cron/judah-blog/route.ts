@@ -1,3 +1,4 @@
+export const maxDuration=300;
 import {getVercelIdentityToken} from "@/lib/judah-search-console";
 import type {NextRequest} from "next/server";
 import {timingSafeEqual} from "node:crypto";

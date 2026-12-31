@@ -1,3 +1,4 @@
+import {programmeBrief} from "@/lib/programme";
 import {stripBlogHashes} from "@/lib/blog-text";
 import type { NextRequest } from "next/server";
 import {blogBlocked,blogReply,blogDb,blogFingerprint,clean} from "@/lib/blog-manager";
@@ -58,7 +59,7 @@ export async function POST(req:NextRequest){
  try{
   const response=await fetch("https://api.openai.com/v1/responses",{
    method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-   body:JSON.stringify({model,instructions:SYSTEM+"\\n\\n"+metadataInstructions,input:instructions[action as keyof typeof instructions],max_output_tokens:2800,store:false}),
+   body:JSON.stringify({model,instructions:SYSTEM+"\nFor article drafting and rewriting only: "+programmeBrief+"\\n\\n"+metadataInstructions,input:instructions[action as keyof typeof instructions],max_output_tokens:2800,store:false}),
    signal:AbortSignal.timeout(45000),cache:"no-store"
   });
   if(!response.ok){

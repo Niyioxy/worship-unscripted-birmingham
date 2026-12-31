@@ -1,3 +1,5 @@
+import {programmeBrief} from "./programme";
+import {prepareCover,publishCovered} from "@/lib/judah-cover";
 import {inspectEditorialDraft, type EditorialReport} from "@/lib/judah-v4-quality";
 import {stripBlogHashes} from "@/lib/blog-text";
 import {syncJudahSearchQueries} from "@/lib/judah-search-console";
@@ -18,7 +20,7 @@ EDITORIAL STANDARD V2:
 - Explain not just what a principle means but why it matters. Provide specific, realistic practical examples of worship, prayer, work, family, community or interdenominational fellowship. Do not invent stories about actual attendees.
 - Write with warmth, clarity, thoughtful theological substance and an inviting, humble tone. Avoid generic devotional cliches, repeated claims about authenticity or unity, promotional filler, keyword stuffing and unsupported certainty.
 - Honour differences in Christian tradition while remaining Christ-centred and grounded in Scripture. Avoid suggesting unity requires identical worship styles or dismissing local churches.
-- Naturally relate relevant teaching to Worship Unscripted Birmingham's vision where helpful, without turning every paragraph into an advertisement.
+- ${programmeBrief}
 - Finish with a meaningful reflection, thoughtful question or concrete practice the reader can try. Avoid generic summary-only conclusions.
 - Include a clear, accurate article title; concise, useful SEO excerpt; and readable lowercase hyphenated slug. Use search phrases naturally, never claim unverified search volumes or rankings.
 - Never invent events, dates, attendance, testimonies, names, guest speakers, miracle claims, partner endorsements, Bible quotations, bookings, or registration availability. Do not imply proposed gatherings have already happened.
@@ -61,7 +63,7 @@ export async function reviewScheduledBlogDraft(job:DraftJob,article:BlogDraft):P
   method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
   body:JSON.stringify({
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:3600,
-   instructions:`You are a careful, independent Christian editorial reviewer for Worship Unscripted Birmingham. Assess and improve the supplied draft before it reaches a human editor. Check exact biblical attributions and original historical audiences, especially Psalm 42 (sons of Korah, not David) and Jeremiah 29:11 (Babylonian exiles, not an unconditional individual promise). Check: (1) a clear article thesis and whether the title's question is answered; (2) Scripture context, reference accuracy and responsible distinction between biblical text, interpretation and application; (3) Christ-centred theological clarity without claiming contested views as certain; (4) specific, realistic Christian-life applications; (5) fresh, natural British English without repeated filler or a redundant closing summary; (6) the ministry's actual, provisional status without invented events, testimonies, venues, speakers, results or quotations; (7) natural SEO language and accurate excerpt. Do not assert you have independently verified biblical quotations or facts with external sources. Improve the text directly where necessary. You MUST NOT approve content with serious factual, biblical or invented-ministry claims you cannot responsibly correct. Respond ONLY with valid JSON containing exactly these keys: approved (boolean), issues (array of short strings, up to 5), article (object with exactly title, slug, excerpt, body). If approved is false, issues must explain why. No # symbols, hashtags, Markdown heading markers, HTML, markdown links or fabricated quotations. Keep the article similar in intended topic and approximate length. A separate independent Scripture-grounded final audit is mandatory before any autonomous eligibility decision. No publication occurs during this review.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
+   instructions:`${programmeBrief} You are a careful, independent Christian editorial reviewer for Worship Unscripted Birmingham. Assess and improve the supplied draft before it reaches a human editor. Check exact biblical attributions and original historical audiences, especially Psalm 42 (sons of Korah, not David) and Jeremiah 29:11 (Babylonian exiles, not an unconditional individual promise). Check: (1) a clear article thesis and whether the title's question is answered; (2) Scripture context, reference accuracy and responsible distinction between biblical text, interpretation and application; (3) Christ-centred theological clarity without claiming contested views as certain; (4) specific, realistic Christian-life applications; (5) fresh, natural British English without repeated filler or a redundant closing summary; (6) the ministry's actual, provisional status without invented events, testimonies, venues, speakers, results or quotations; (7) natural SEO language and accurate excerpt. Do not assert you have independently verified biblical quotations or facts with external sources. Improve the text directly where necessary. You MUST NOT approve content with serious factual, biblical or invented-ministry claims you cannot responsibly correct. Respond ONLY with valid JSON containing exactly these keys: approved (boolean), issues (array of short strings, up to 5), article (object with exactly title, slug, excerpt, body). If approved is false, issues must explain why. No # symbols, hashtags, Markdown heading markers, HTML, markdown links or fabricated quotations. Keep the article similar in intended topic and approximate length. A separate independent Scripture-grounded final audit is mandatory before any autonomous eligibility decision. No publication occurs during this review.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
    input:JSON.stringify({topic:job.topic,length:job.length,primary_keyword:job.primary_keyword||"",article})
   }),signal:AbortSignal.timeout(30000),cache:"no-store"
  });
@@ -97,7 +99,7 @@ async function reviseScheduledBlogDraft(job:DraftJob,article:BlogDraft,feedback:
   method:"POST",headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"},
   body:JSON.stringify({
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:3200,
-   instructions:`You are JUDAH's Christian editorial reviser. Correct the specific faults identified by editorial review, without changing the requested topic. Correct faulty Psalm 42 attribution (sons of Korah, not David) and decontextualised Jeremiah 29:11 promises when present. Keep Bible references accurate and contextual; do not invent quotations, events or testimonies. Preserve truthful, original, Christ-centred British English with practical application. Return only JSON with title,slug,excerpt,body. Body uses standalone headings, never hashtags, HTML or Markdown markers. The output remains an unpublished draft pending independent final audit and separately authorised publication activation.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
+   instructions:`You are JUDAH's Christian editorial reviser. ${programmeBrief} Correct the specific faults identified by editorial review, without changing the requested topic. Correct faulty Psalm 42 attribution (sons of Korah, not David) and decontextualised Jeremiah 29:11 promises when present. Keep Bible references accurate and contextual; do not invent quotations, events or testimonies. Preserve truthful, original, Christ-centred British English with practical application. Return only JSON with title,slug,excerpt,body. Body uses standalone headings, never hashtags, HTML or Markdown markers. The output remains an unpublished draft pending independent final audit and separately authorised publication activation.\n${JUDAH_EDITORIAL_KNOWLEDGE}`,
    input:JSON.stringify({topic:job.topic,feedback:feedback.slice(0,450),article})
   }),signal:AbortSignal.timeout(20000),cache:"no-store"
  });
@@ -127,7 +129,7 @@ async function chooseTopicsFromKnowledge(slots:Array<{due:Date;weekday:string}>,
   body:JSON.stringify({
    model:process.env.BLOG_AI_MODEL||"gpt-4.1-mini",store:false,max_output_tokens:1200,
    instructions:`You are JUDAH, editorial strategist for Worship Unscripted Birmingham.
-Plan exactly ${slots.length} distinct, original, helpful Christian worship blog topics based ONLY on the verified knowledge provided below. You choose topics, not the human editor. Vary teaching, spiritual reflection, practical worship and community guidance. Avoid already-used topics and near duplicates. Never fabricate factual claims, gatherings or biblical quotations.
+Plan exactly ${slots.length} distinct, original, helpful Christian worship blog topics based ONLY on the verified knowledge provided below. Give every angle a clear link to our planned studio programme, such as shared prayer, Scripture, fellowship or worship across churches. You choose topics, not the human editor. Vary teaching, spiritual reflection, practical worship and community guidance. Avoid already-used topics and near duplicates. Never fabricate factual claims, gatherings or biblical quotations.
 Output a valid JSON object with a "topics" array of exactly ${slots.length} objects. Each must contain: "topic" (8–120 characters), "angle" (20–200 characters), "primary_keyword" (3–140 characters), "supporting_keywords" (array of 2–5 relevant short phrases), "search_intent" ("informational" or "local" or "navigational"), and "seo_rationale" (30–200 characters explaining why the article helps a searcher). Avoid competing with existing article pages. If Google Search Console data is included, prioritise queries with impressions but limited clicks when relevant. Keyword themes are research hypotheses; do NOT invent search-volume, ranking, CPC, difficulty or trend measurements. No keyword stuffing. Nothing else.
 KNOWLEDGE BASE:
 ${JUDAH_EDITORIAL_KNOWLEDGE}\nEDITORIAL KEYWORD IDEAS (not search-volume data):\n${JSON.stringify(EDITORIAL_KEYWORD_THEMES)}`,
@@ -199,15 +201,14 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
  const v5Ready=Number(v5Schema.rows[0]?.n)===4;
  // Keep the legacy human-approved scheduler, but never run it without explicit approval.
  // v5 autonomous publication also requires a SECOND explicit flag and a fresh audit matching exact content.
- const humanPublished=allowPublishing&&autonomyEnabled()&&v5Ready
-  ?await db.query(`UPDATE public.wu_blog_posts SET
-   status='published',published_at=COALESCE(published_at,now()),scheduled_publish_at=NULL,scheduled_approved_at=NULL,updated_at=now()
-   WHERE id IN (SELECT id FROM public.wu_blog_posts WHERE status='draft'
-     AND scheduled_publish_at IS NOT NULL AND scheduled_approved_at IS NOT NULL
-     AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at ASC LIMIT 10 FOR UPDATE SKIP LOCKED)
-   RETURNING id`):{rowCount:0};
+ const humanPublished={rowCount:0};
  if(allowPublishing&&autonomyEnabled()&&v5Ready){
-  const queued=await db.query(`SELECT s.id AS job_id,s.post_id,s.auto_publish_audit,p.title,p.slug,p.excerpt,p.body
+  const due=await db.query("SELECT id FROM public.wu_blog_posts WHERE status='draft' AND scheduled_approved_at IS NOT NULL AND scheduled_publish_at<=now() ORDER BY scheduled_publish_at LIMIT 2");
+  await Promise.all(due.rows.map(async ({id})=>{
+   if(await publishCovered(db,id,true).catch(()=>false))humanPublished.rowCount++;
+   else console.warn("Scheduled post held for cover retry",id);
+  }));
+  const queued=await db.query(`SELECT s.id AS job_id,s.post_id,s.auto_publish_audit,p.title,p.slug,p.excerpt,p.body,p.cover_image_url,p.cover_image_alt
      FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
      WHERE s.state='drafted' AND s.auto_publish_eligible=TRUE
      AND s.auto_publish_eligible_at <= now()-interval '24 hours'
@@ -217,21 +218,24 @@ export async function runJudahBlogSchedule(oidcToken:string,allowPublishing=fals
    const article:BlogDraft={title:candidate.title,slug:candidate.slug,excerpt:candidate.excerpt,body:candidate.body};
    const audit=candidate.auto_publish_audit as V5Audit|null;
    if(!audit||!eligibleForAutomaticPublishing(audit,article))continue;
+   const cover=await prepareCover(candidate.post_id).catch(()=>null);
+   if(!cover){console.warn("JUDAH post held for cover retry",candidate.post_id);continue}
    const client=await db.connect();
    try{
     await client.query("BEGIN");
     const locked=await client.query(`SELECT s.auto_publish_eligible,s.auto_publish_audit,s.auto_publish_content_hash,
-      p.status,p.title,p.slug,p.excerpt,p.body,p.scheduled_publish_at,p.scheduled_approved_at
+      p.cover_image_url,p.cover_image_alt,p.status,p.title,p.slug,p.excerpt,p.body,p.scheduled_publish_at,p.scheduled_approved_at
       FROM public.wu_blog_schedule s JOIN public.wu_blog_posts p ON p.id=s.post_id
       WHERE s.id=$1 AND p.id=$2 FOR UPDATE OF s,p`,[candidate.job_id,candidate.post_id]);
     const row=locked.rows[0];
     const current=row&&{title:row.title,slug:row.slug,excerpt:row.excerpt,body:row.body};
     if(!row||row.status!=="draft"||!row.auto_publish_eligible||row.scheduled_publish_at||row.scheduled_approved_at||
-       !current||!eligibleForAutomaticPublishing(row.auto_publish_audit as V5Audit,current)||
+       row.cover_image_url!==candidate.cover_image_url||row.cover_image_alt!==candidate.cover_image_alt||
+       !current||contentFingerprint(cover)!==contentFingerprint(current)||!eligibleForAutomaticPublishing(row.auto_publish_audit as V5Audit,current)||
        row.auto_publish_content_hash!==contentFingerprint(current)||!autonomyEnabled()){
       await client.query("ROLLBACK");continue;
     }
-    const published=await client.query("UPDATE public.wu_blog_posts SET status='published',published_at=now(),updated_at=now() WHERE id=$1 AND status='draft' RETURNING id",[candidate.post_id]);
+    const published=await client.query("UPDATE public.wu_blog_posts SET status='published',published_at=now(),updated_at=now(),cover_image_url=$2,cover_image_alt=$3,cover_photo_credit='',cover_photo_source=NULL WHERE id=$1 AND status='draft' RETURNING id",[candidate.post_id,cover.cover_image_url,cover.cover_image_alt]);
     if(!published.rowCount){await client.query("ROLLBACK");continue}
     await client.query("UPDATE public.wu_blog_schedule SET auto_publish_eligible=FALSE,updated_at=now() WHERE id=$1",[candidate.job_id]);
     await client.query("COMMIT");v5Published++;

@@ -1,3 +1,5 @@
+import {publishCovered} from "@/lib/judah-cover";
+export const maxDuration=120;
 import {stripBlogHashes} from "@/lib/blog-text";
 import {safeBlogCover,blogCoverAlt} from "@/lib/blog-cover";
 import type { NextRequest } from "next/server";
@@ -46,9 +48,7 @@ export async function POST(req:NextRequest){
    return blogReply({ok:true,approvalRevoked:true});
   }
   if(action==="publish"){
-   const r=await db.query(`UPDATE public.wu_blog_posts SET status='published',published_at=COALESCE(published_at,now()),updated_at=now()
-      WHERE id=$1 AND status='draft' RETURNING id`,[id]);
-   if(!r.rowCount)return blogReply({error:"Only saved drafts can be published. Unpublish before editing an existing published post."},409);
+   if(!await publishCovered(db,id).catch(()=>false))return blogReply({error:"The saved draft could not be published. Check its cover or retry automatic image generation."},409);
    return blogReply({ok:true,published:true});
   }
   if(action==="unpublish"){

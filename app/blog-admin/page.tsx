@@ -173,13 +173,13 @@ export default function BlogManager(){
      </div>
      <div style={{margin:"22px 0",border:"1px solid #d9e2d9",borderRadius:12,padding:18,background:"#f8fbf8"}}>
       <h3 style={{fontSize:19,margin:"0 0 6px"}}>Article cover image</h3>
-      <p style={{fontSize:13,lineHeight:1.7}}>Select an approved image or supply a properly licensed direct HTTPS image URL. Use an image that genuinely represents the article, not an unrelated photograph.</p>
+      <p style={{fontSize:13,lineHeight:1.7}}>Leave blank for JUDAH to generate a cover at publication, or select a licensed photograph. If generation fails the article stays in draft.</p>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-       {BLOG_COVER_OPTIONS.map(item=><button key={item.url} type="button" disabled={isPublished||current?.status==="archived"} onClick={()=>{setCoverImage(item.url);setCoverAlt(item.alt);setPhotoCredit("");setPhotoSource("")}} style={{border:coverImage===item.url?"2px solid #234b3f":"1px solid #c3cbbf",borderRadius:9,background:"white",padding:9,cursor:"pointer",width:155,textAlign:"left",color:"inherit"}}>
+       {BLOG_COVER_OPTIONS.filter(item=>!item.url.startsWith("/blog-covers/")).map(item=><button key={item.url} type="button" disabled={isPublished||current?.status==="archived"} onClick={()=>{setCoverImage(item.url);setCoverAlt(item.alt);setPhotoCredit("");setPhotoSource("")}} style={{border:coverImage===item.url?"2px solid #234b3f":"1px solid #c3cbbf",borderRadius:9,background:"white",padding:9,cursor:"pointer",width:155,textAlign:"left",color:"inherit"}}>
         <img src={item.url} alt={item.alt} loading="lazy" style={{width:"100%",height:84,objectFit:"cover",borderRadius:7,display:"block"}}/>
         <span style={{display:"block",fontSize:12,marginTop:7}}>{item.label}</span>
        </button>)}
-       <button type="button" disabled={isPublished||current?.status==="archived"} onClick={()=>{setCoverImage("");setCoverAlt("");setPhotoCredit("");setPhotoSource("")}} style={{border:"1px solid #c3cbbf",borderRadius:9,background:"white",padding:12,height:"fit-content",cursor:"pointer"}}>Use default cover</button>
+       <button type="button" disabled={isPublished||current?.status==="archived"} onClick={()=>{setCoverImage("");setCoverAlt("");setPhotoCredit("");setPhotoSource("")}} style={{border:"1px solid #c3cbbf",borderRadius:9,background:"white",padding:12,height:"fit-content",cursor:"pointer"}}>Generate at publication</button>
       </div>
       <div style={{background:"#eef4ee",border:"1px solid #d4dfd4",borderRadius:12,padding:14,marginTop:20}}>
        <h4 style={{fontSize:17,margin:"0 0 6px"}}>Find matching photographs on Pexels</h4>
@@ -209,7 +209,7 @@ export default function BlogManager(){
       <label htmlFor="blog-cover-alt" style={label}>Describe the image for accessibility</label>
       <input id="blog-cover-alt" maxLength={220} disabled={isPublished||current?.status==="archived"} style={control} value={coverAlt} onChange={e=>setCoverAlt(e.target.value)} placeholder="e.g. A small group worshipping together in a studio"/>
       <div style={{marginTop:15,overflow:"hidden",borderRadius:12,background:"#e9e6dd"}}>
-       <img src={coverImage||DEFAULT_BLOG_COVER} alt={coverAlt||DEFAULT_BLOG_COVER_ALT} onError={e=>{e.currentTarget.src=DEFAULT_BLOG_COVER;}} style={{display:"block",width:"100%",maxHeight:280,objectFit:"cover"}}/>
+       {coverImage?<img src={coverImage} alt={coverAlt||DEFAULT_BLOG_COVER_ALT} onError={e=>{e.currentTarget.src=DEFAULT_BLOG_COVER;}} style={{display:"block",width:"100%",maxHeight:280,objectFit:"cover"}}/>:<p>A cover will be generated when published.</p>}
       </div>
       <p style={{fontSize:12,lineHeight:1.6,color:"#53635a"}}>External images must be yours or licensed for use. Avoid private photos or hotlinked images that you do not have permission to publish. A built-in image is shown when no cover is selected.</p>
      </div>
